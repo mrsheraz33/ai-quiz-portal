@@ -1,5 +1,5 @@
 // frontend/js/config.js
-const API_BASE = "https://quiz-portal-t2fe.onrender.com/api" || "http://localhost:5000/api";
+const API_BASE = "https://ai-quiz-portal-y0ym.onrender.com/api" || "http://localhost:5000/api";
 
 // Token helpers
 function saveToken(role, token) {
