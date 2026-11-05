@@ -431,6 +431,14 @@
   <script>
     lucide.createIcons();
 
+    // ---------- Prevent back navigation to quiz ----------
+    window.history.pushState(null, "", window.location.href);
+    window.addEventListener("popstate", function () {
+      window.history.pushState(null, "", window.location.href);
+      alert("You cannot go back to the quiz. Redirecting to dashboard...");
+      window.location.href = "dashboard.html";
+    });
+
     // Auth check
     const token = getToken("student");
     if (!token) {
@@ -447,7 +455,6 @@
     } else {
       const result = JSON.parse(raw);
       renderResult(result);
-      // Clear so refresh pe stale data na dikhe
       sessionStorage.removeItem("quizResult");
     }
 
@@ -460,12 +467,10 @@
       const percent = total > 0 ? Math.round((score / total) * 100) : 0;
       const details = result.details || [];
 
-      // Score hero
       document.getElementById("scoreValue").textContent = score;
       document.getElementById("totalValue").textContent = total;
       document.getElementById("percentValue").textContent = `${percent}%`;
 
-      // Message based on percent
       let message = "Keep practicing!";
       if (percent === 100) message = "Perfect! Outstanding performance!";
       else if (percent >= 80) message = "Excellent work!";
@@ -474,7 +479,6 @@
       else message = "Don't worry, review the answers and try again.";
       document.getElementById("scoreMessage").textContent = message;
 
-      // Counts
       let correctCount = 0, incorrectCount = 0, skippedCount = 0;
 
       details.forEach((d) => {
@@ -487,7 +491,6 @@
       document.getElementById("incorrectCount").textContent = incorrectCount;
       document.getElementById("skippedCount").textContent = skippedCount;
 
-      // Details
       const container = document.getElementById("detailsContainer");
 
       if (details.length === 0) {
@@ -519,7 +522,6 @@
               iconClass = "incorrect";
             }
 
-            // Answer rows
             let answerHtml = "";
             if (d.selected && d.selected !== "") {
               answerHtml += `
@@ -546,7 +548,6 @@
               `;
             }
 
-            // Explanation
             let explanationHtml = "";
             if (d.explanation) {
               explanationHtml = `

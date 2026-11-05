@@ -489,142 +489,155 @@
   </div>
 
   <script src="../js/config.js"></script>
-  <script>
-    lucide.createIcons();
+<script>
+  lucide.createIcons();
 
-    // Auth check
-    const token = getToken("student");
-    const user = getUser("student");
+  // ========== HISTORY MANAGEMENT ==========
+  // Dashboard pe aate hi history se quiz page hatao
+  if (window.history.length > 1) {
+    window.history.replaceState(null, "", "dashboard.html");
+  }
+  window.history.pushState(null, "", "dashboard.html");
 
-    if (!token || !user) {
-      window.location.href = "login.html";
-    } else {
-      const firstName = user.name.split(" ")[0];
-      document.getElementById("greeting").textContent = `Welcome, ${firstName}`;
-      document.getElementById("userName").textContent = user.name;
-      document.getElementById("userEmail").textContent = user.studentId;
-      document.getElementById("userAvatar").textContent = user.name.charAt(0).toUpperCase();
+  window.addEventListener("popstate", function () {
+    window.history.replaceState(null, "", "dashboard.html");
+    window.location.href = "dashboard.html";
+  });
+  // =======================================
+
+  // Auth check
+  const token = getToken("student");
+  const user = getUser("student");
+
+  if (!token || !user) {
+    window.location.href = "login.html";
+  } else {
+    const firstName = user.name.split(" ")[0];
+    document.getElementById("greeting").textContent = `Welcome, ${firstName}`;
+    document.getElementById("userName").textContent = user.name;
+    document.getElementById("userEmail").textContent = user.studentId;
+    document.getElementById("userAvatar").textContent = user.name.charAt(0).toUpperCase();
+  }
+
+  // Logout
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    logout("student");
+  });
+
+  // ---- JOIN QUIZ ----
+  const joinForm = document.getElementById("joinForm");
+  const quizInput = document.getElementById("quizInput");
+
+  joinForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+
+    const input = quizInput.value.trim();
+    if (!input) return;
+
+    let code = input;
+
+    // Agar URL hai to ?code= extract karo
+    if (input.includes("code=")) {
+      const match = input.match(/code=([a-zA-Z0-9]+)/);
+      if (match) code = match[1];
+    } else if (input.includes("/")) {
+      // Agar URL hai lekin code= nahi (galat link)
+      showAlert("alertBox", "Invalid link. Make sure it contains '?code='", "error");
+      return;
     }
 
-    // Logout
-    document.getElementById("logoutBtn").addEventListener("click", () => {
-      logout("student");
-    });
-
-    // ---- JOIN QUIZ ----
-    const joinForm = document.getElementById("joinForm");
-    const quizInput = document.getElementById("quizInput");
-
-    joinForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-
-      const input = quizInput.value.trim();
-      if (!input) return;
-
-      let code = input;
-
-      // Agar URL hai to ?code= extract karo
-      if (input.includes("code=")) {
-        const match = input.match(/code=([a-zA-Z0-9]+)/);
-        if (match) code = match[1];
-      } else if (input.includes("/")) {
-        // Agar URL hai lekin code= nahi (galat link)
-        showAlert("alertBox", "Invalid link. Make sure it contains '?code='", "error");
-        return;
-      }
-
-      if (!code || code.length < 4) {
-        showAlert("alertBox", "Invalid quiz code", "error");
-        return;
-      }
-
-      // Quiz page pe redirect
-      window.location.href = `quiz.html?code=${code}`;
-    });
-
-    // ---- LOAD PROGRESS ----
-    async function loadProgress() {
-      const loading = document.getElementById("loadingState");
-      const empty = document.getElementById("emptyState");
-      const table = document.getElementById("attemptsTable");
-      const tbody = document.getElementById("attemptsBody");
-
-      loading.style.display = "block";
-      empty.style.display = "none";
-      table.style.display = "none";
-
-      try {
-        const data = await apiCall("/quiz/my-progress", "GET", null, "student");
-        const attempts = data.attempts || [];
-
-        loading.style.display = "none";
-
-        if (attempts.length === 0) {
-          empty.style.display = "block";
-          updateStats([]);
-          return;
-        }
-
-        // Rows
-        tbody.innerHTML = attempts.map((a) => {
-          const pct = a.total > 0 ? (a.score / a.total) * 100 : 0;
-          let scoreClass = "low";
-          if (pct >= 70) scoreClass = "good";
-          else if (pct >= 40) scoreClass = "mid";
-
-          const statusBadge =
-            a.status === "completed"
-              ? '<span class="badge badge-success">Completed</span>'
-              : a.status === "auto-submitted"
-              ? '<span class="badge badge-warning">Auto-Submitted</span>'
-              : '<span class="badge badge-info">Started</span>';
-
-          const date = new Date(a.date).toLocaleDateString("en-GB", {
-            day: "2-digit", month: "short", year: "numeric",
-          });
-
-          return `
-            <tr>
-              <td><strong>${a.topic}</strong></td>
-              <td><span class="badge badge-info">${a.difficulty}</span></td>
-              <td><span class="score-cell ${scoreClass}">${a.score}/${a.total}</span></td>
-              <td>${statusBadge}</td>
-              <td>${date}</td>
-            </tr>
-          `;
-        }).join("");
-
-        table.style.display = "table";
-        updateStats(attempts);
-        lucide.createIcons();
-      } catch (error) {
-        loading.innerHTML = `<p style="color: var(--danger);">Failed to load: ${error.message}</p>`;
-      }
+    if (!code || code.length < 4) {
+      showAlert("alertBox", "Invalid quiz code", "error");
+      return;
     }
 
-    function updateStats(attempts) {
+    // Quiz page pe redirect
+    window.location.href = `quiz.html?code=${code}`;
+  });
+
+  // ---- LOAD PROGRESS ----
+  async function loadProgress() {
+    const loading = document.getElementById("loadingState");
+    const empty = document.getElementById("emptyState");
+    const table = document.getElementById("attemptsTable");
+    const tbody = document.getElementById("attemptsBody");
+
+    loading.style.display = "block";
+    empty.style.display = "none";
+    table.style.display = "none";
+
+    try {
+      const data = await apiCall("/quiz/my-progress", "GET", null, "student");
+      const attempts = data.attempts || [];
+
+      loading.style.display = "none";
+
       if (attempts.length === 0) {
-        document.getElementById("totalAttempts").textContent = "0";
-        document.getElementById("avgScore").textContent = "0%";
-        document.getElementById("bestScore").textContent = "0%";
+        empty.style.display = "block";
+        updateStats([]);
         return;
       }
 
-      const total = attempts.length;
-      const percentages = attempts.map(a => a.total > 0 ? (a.score / a.total) * 100 : 0);
-      const avg = Math.round(percentages.reduce((s, p) => s + p, 0) / total);
-      const best = Math.round(Math.max(...percentages));
+      // Rows
+      tbody.innerHTML = attempts.map((a) => {
+        const pct = a.total > 0 ? (a.score / a.total) * 100 : 0;
+        let scoreClass = "low";
+        if (pct >= 70) scoreClass = "good";
+        else if (pct >= 40) scoreClass = "mid";
 
-      document.getElementById("totalAttempts").textContent = total;
-      document.getElementById("avgScore").textContent = `${avg}%`;
-      document.getElementById("bestScore").textContent = `${best}%`;
+        const statusBadge =
+          a.status === "completed"
+            ? '<span class="badge badge-success">Completed</span>'
+            : a.status === "auto-submitted"
+            ? '<span class="badge badge-warning">Auto-Submitted</span>'
+            : '<span class="badge badge-info">Started</span>';
+
+        const date = new Date(a.date).toLocaleDateString("en-GB", {
+          day: "2-digit", month: "short", year: "numeric",
+        });
+
+        return `
+          <tr>
+            <td><strong>${a.topic}</strong></td>
+            <td><span class="badge badge-info">${a.difficulty}</span></td>
+            <td><span class="score-cell ${scoreClass}">${a.score}/${a.total}</span></td>
+            <td>${statusBadge}</td>
+            <td>${date}</td>
+          </tr>
+        `;
+      }).join("");
+
+      table.style.display = "table";
+      updateStats(attempts);
+      lucide.createIcons();
+    } catch (error) {
+      loading.innerHTML = `<p style="color: var(--danger);">Failed to load: ${error.message}</p>`;
+    }
+  }
+
+  function updateStats(attempts) {
+    if (attempts.length === 0) {
+      document.getElementById("totalAttempts").textContent = "0";
+      document.getElementById("avgScore").textContent = "0%";
+      document.getElementById("bestScore").textContent = "0%";
+      return;
     }
 
-    // Load
-    if (token && user) {
-      loadProgress();
-    }
-  </script>
+    const total = attempts.length;
+    const percentages = attempts.map(a => a.total > 0 ? (a.score / a.total) * 100 : 0);
+    const avg = Math.round(percentages.reduce((s, p) => s + p, 0) / total);
+    const best = Math.round(Math.max(...percentages));
+
+    document.getElementById("totalAttempts").textContent = total;
+    document.getElementById("avgScore").textContent = `${avg}%`;
+    document.getElementById("bestScore").textContent = `${best}%`;
+  }
+
+  // Load
+  if (token && user) {
+    loadProgress();
+  }
+</script>
 
 </body>
 </html>

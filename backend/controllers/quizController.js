@@ -1,6 +1,8 @@
 // backend/controllers/quizController.js
 const Quiz = require("../models/Quiz");
 const Attempt = require("../models/Attempt");
+const Student = require("../models/Student");
+const jwt = require("jsonwebtoken");
 const { generateQuiz } = require("../services/geminiService");
 
 // Short unique code generate karo (e.g., a7x9k2)
@@ -17,10 +19,8 @@ const createQuiz = async (req, res) => {
       return res.status(400).json({ message: "All fields are required" });
     }
 
-    // AI se questions generate karo
     const questions = await generateQuiz(topic, difficulty, questionCount);
 
-    // Unique quiz code
     let quizCode;
     let exists = true;
     while (exists) {
@@ -28,7 +28,6 @@ const createQuiz = async (req, res) => {
       exists = await Quiz.findOne({ quizCode });
     }
 
-    // Save quiz
     const quiz = await Quiz.create({
       topic,
       difficulty,
@@ -56,6 +55,7 @@ const createQuiz = async (req, res) => {
 };
 
 // Student: Get quiz by code (without correct answers)
+// + Check if student already attempted
 const getQuizByCode = async (req, res) => {
   try {
     const { code } = req.params;
@@ -65,7 +65,30 @@ const getQuizByCode = async (req, res) => {
       return res.status(404).json({ message: "Quiz not found" });
     }
 
-    // Correct answers hide karo
+    // Agar student logged in hai, toh check karo already attempted
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      try {
+        const token = authHeader.split(" ")[1];
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+        const existingAttempt = await Attempt.findOne({
+          studentId: decoded.id,
+          quizId: quiz._id,
+          status: { $in: ["completed", "auto-submitted"] },
+        });
+
+        if (existingAttempt) {
+          return res.status(403).json({
+            message: "You have already attempted this quiz",
+            alreadyAttempted: true,
+          });
+        }
+      } catch (e) {
+        // Token invalid — ignore, guest treat karo
+      }
+    }
+
     const safeQuestions = quiz.questions.map((q) => ({
       _id: q._id,
       question: q.question,
@@ -87,10 +110,10 @@ const getQuizByCode = async (req, res) => {
 };
 
 // Student: Submit quiz
+// + Check duplicate submit
 const submitQuiz = async (req, res) => {
   try {
     const { quizId, answers, status } = req.body;
-    // answers = [{ questionId, selected }]
 
     if (!quizId || !answers) {
       return res.status(400).json({ message: "Missing data" });
@@ -99,6 +122,19 @@ const submitQuiz = async (req, res) => {
     const quiz = await Quiz.findById(quizId);
     if (!quiz) {
       return res.status(404).json({ message: "Quiz not found" });
+    }
+
+    // Duplicate submit check
+    const existingAttempt = await Attempt.findOne({
+      studentId: req.student.id,
+      quizId,
+      status: { $in: ["completed", "auto-submitted"] },
+    });
+
+    if (existingAttempt) {
+      return res.status(400).json({
+        message: "You have already submitted this quiz",
+      });
     }
 
     // Calculate score
@@ -120,7 +156,6 @@ const submitQuiz = async (req, res) => {
       };
     });
 
-    // Save attempt
     const attempt = await Attempt.create({
       studentId: req.student.id,
       quizId,

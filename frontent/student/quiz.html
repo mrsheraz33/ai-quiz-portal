@@ -460,7 +460,7 @@
 
     let currentQuiz = null;
     let timerInterval = null;
-    let timeRemaining = 0;      // seconds
+    let timeRemaining = 0;
     let submitted = false;
     let submitReason = "completed";
 
@@ -475,7 +475,6 @@
     const overlay = document.getElementById("overlay");
     const overlayTitle = document.getElementById("overlayTitle");
     const overlayMessage = document.getElementById("overlayMessage");
-    const overlayIcon = document.getElementById("overlayIcon");
 
     // ---------- Load Quiz ----------
     async function loadQuiz() {
@@ -487,7 +486,8 @@
       }
 
       try {
-        const data = await apiCall(`/quiz/code/${quizCode}`);
+        // CHANGED: token pass kiya taake backend check kar sake
+        const data = await apiCall(`/quiz/code/${quizCode}`, "GET", null, "student");
         currentQuiz = data.quiz;
 
         document.getElementById("quizTopic").textContent = currentQuiz.topic;
@@ -499,6 +499,13 @@
         quizContainer.style.display = "block";
         lucide.createIcons();
       } catch (error) {
+        // CHANGED: already attempted check
+        if (error.message.toLowerCase().includes("already attempted")) {
+          alert("You have already attempted this quiz. Redirecting to dashboard...");
+          window.location.href = "dashboard.html";
+          return;
+        }
+
         loadingState.style.display = "none";
         errorState.style.display = "block";
         lucide.createIcons();
@@ -534,14 +541,12 @@
         })
         .join("");
 
-      // Track answered
       questionsContainer.querySelectorAll("input[type=radio]").forEach((input) => {
         input.addEventListener("change", updateAnsweredCount);
       });
     }
 
     function updateAnsweredCount() {
-      const total = currentQuiz.questions.length;
       let answered = 0;
       currentQuiz.questions.forEach((q) => {
         if (document.querySelector(`input[name="q_${q._id}"]:checked`)) answered++;
@@ -582,7 +587,7 @@
     function handleAutoSubmit(reason, title, message) {
       if (submitted) return;
       submitted = true;
-      submitReason = reason === "time" ? "auto-submitted" : "auto-submitted";
+      submitReason = "auto-submitted";
 
       overlayTitle.textContent = title;
       overlayMessage.textContent = message;
@@ -590,29 +595,19 @@
 
       if (timerInterval) clearInterval(timerInterval);
 
-      // Small delay to let user read overlay
       setTimeout(() => {
         sendSubmit();
       }, 1200);
     }
 
-    // ---------- Visibility / Blur detection ----------
+    // ---------- Visibility detection ----------
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && !submitted) {
+      if (document.hidden && !submitted && currentQuiz) {
         handleAutoSubmit(
           "tab",
           "Tab Switch Detected",
           "You switched tabs or minimized the window. Your quiz is being auto-submitted."
         );
-      }
-    });
-
-    window.addEventListener("blur", () => {
-      if (!submitted && currentQuiz) {
-        // Small delay — agar blur notification ki wajah se ho, immediately submit na kare
-        setTimeout(() => {
-          if (document.hidden && !submitted) return; // visibilitychange handle karega
-        }, 100);
       }
     });
 
@@ -629,7 +624,6 @@
 
     // ---------- Send Submit ----------
     async function sendSubmit() {
-      // Collect answers
       const answers = currentQuiz.questions.map((q) => {
         const selected = document.querySelector(`input[name="q_${q._id}"]:checked`);
         return {
@@ -650,13 +644,16 @@
           "student"
         );
 
-        // Save result in sessionStorage for result page
         sessionStorage.setItem("quizResult", JSON.stringify(data));
-
-        // Redirect to result
         window.location.href = "result.html";
       } catch (error) {
-        // Even on error, go to result with whatever we have
+        // Agar backend ne duplicate submit kaha, toh dashboard pe bhej do
+        if (error.message.toLowerCase().includes("already submitted")) {
+          alert("You have already submitted this quiz. Redirecting to dashboard...");
+          window.location.href = "dashboard.html";
+          return;
+        }
+
         sessionStorage.setItem("quizResult", JSON.stringify({
           score: 0,
           total: currentQuiz.questions.length,
