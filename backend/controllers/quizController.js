@@ -2,6 +2,7 @@
 const Quiz = require("../models/Quiz");
 const Attempt = require("../models/Attempt");
 const Student = require("../models/Student");
+const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const { generateQuiz } = require("../services/geminiService");
 
@@ -15,11 +16,21 @@ const createQuiz = async (req, res) => {
   try {
     const { topic, difficulty, timeLimit, questionCount } = req.body;
 
-    if (!topic || !difficulty || !timeLimit || !questionCount) {
-      return res.status(400).json({ message: "All fields are required" });
+    if (
+      typeof topic !== "string" ||
+      !topic.trim() ||
+      !["Easy", "Medium", "Hard"].includes(difficulty) ||
+      !Number.isInteger(timeLimit) ||
+      timeLimit < 1 ||
+      timeLimit > 120 ||
+      !Number.isInteger(questionCount) ||
+      questionCount < 3 ||
+      questionCount > 20
+    ) {
+      return res.status(400).json({ message: "Invalid quiz details" });
     }
 
-    const questions = await generateQuiz(topic, difficulty, questionCount);
+    const questions = await generateQuiz(topic.trim(), difficulty, questionCount);
 
     let quizCode;
     let exists = true;
@@ -46,7 +57,7 @@ const createQuiz = async (req, res) => {
         timeLimit: quiz.timeLimit,
         totalQuestions: quiz.questions.length,
         quizCode: quiz.quizCode,
-        link: `/student/register.html?code=${quiz.quizCode}`,
+        link: `/student/quiz.html?code=${quiz.quizCode}`,
       },
     });
   } catch (error) {
@@ -115,7 +126,12 @@ const submitQuiz = async (req, res) => {
   try {
     const { quizId, answers, status } = req.body;
 
-    if (!quizId || !answers) {
+    if (
+      !quizId ||
+      !mongoose.Types.ObjectId.isValid(quizId) ||
+      !Array.isArray(answers) ||
+      !["completed", "auto-submitted"].includes(status || "completed")
+    ) {
       return res.status(400).json({ message: "Missing data" });
     }
 
@@ -135,6 +151,25 @@ const submitQuiz = async (req, res) => {
       return res.status(400).json({
         message: "You have already submitted this quiz",
       });
+    }
+
+    const validQuestionIds = new Set(quiz.questions.map((question) => question._id.toString()));
+    const validAnswers = answers.every(
+      (answer) =>
+        answer &&
+        typeof answer.questionId === "string" &&
+        validQuestionIds.has(answer.questionId) &&
+        typeof answer.selected === "string" &&
+        (answer.selected === "" ||
+          quiz.questions.some(
+            (question) =>
+              question._id.toString() === answer.questionId &&
+              question.options.includes(answer.selected)
+          ))
+    );
+
+    if (!validAnswers) {
+      return res.status(400).json({ message: "Invalid quiz answers" });
     }
 
     // Calculate score

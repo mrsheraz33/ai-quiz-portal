@@ -2,7 +2,7 @@
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
-require("dotenv").config({ path: path.join(__dirname, "../.env") });
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const connectDB = require("./config/db");
 
@@ -12,31 +12,33 @@ const quizRoutes = require("./routes/quizRoutes");
 
 const app = express();
 
-// Allowed origins ki list
-const allowedOrigins = [
+const defaultAllowedOrigins = [
   'http://localhost:3000', // Agar React/Vite default port 3000 ya 5173 hai toh woh bhi add kar sakte hain
   'http://localhost:5173',
+  'http://localhost:5500',
+  'http://127.0.0.1:5500',
   'https://aiquizportal33.vercel.app'
 ];
+const allowedOrigins = new Set(
+  (process.env.CORS_ORIGINS || defaultAllowedOrigins.join(","))
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
 
 app.use(cors({
   origin: function (origin, callback) {
-    // Postman ya server-to-server requests ke liye (jahan origin undefined hota hai) allow karein
     if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) === -1) {
+    if (!allowedOrigins.has(origin)) {
       const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
       return callback(new Error(msg), false);
     }
     return callback(null, true);
   },
-  credentials: true // Agar cookies ya authorization headers bhej rahe hain
+  credentials: true
 }));
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
-// Database
-connectDB();
-
-// API routes
 app.use("/api/teacher", teacherRoutes);
 app.use("/api/student", studentRoutes);
 app.use("/api/quiz", quizRoutes);
@@ -51,8 +53,26 @@ app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
 });
 
-// Start server
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+
+async function startServer() {
+  const requiredEnvironmentVariables = ["MONGODB_URI", "JWT_SECRET", "GEMINI_API_KEY"];
+  const missingEnvironmentVariables = requiredEnvironmentVariables.filter(
+    (name) => !process.env[name]
+  );
+  if (missingEnvironmentVariables.length > 0) {
+    throw new Error(
+      `Missing required environment variables: ${missingEnvironmentVariables.join(", ")}`
+    );
+  }
+
+  await connectDB();
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error("Server startup failed:", error.message);
+  process.exit(1);
 });

@@ -517,7 +517,7 @@
 
         // Full link (frontend base URL + path)
         const baseUrl = window.location.origin + "/";
-        const fullLink = baseUrl + "student/register.html?code=" + quiz.quizCode;
+        const fullLink = baseUrl + "student/quiz.html?code=" + encodeURIComponent(quiz.quizCode);
         document.getElementById("quizLink").value = fullLink;
 
         resultBox.classList.add("show");

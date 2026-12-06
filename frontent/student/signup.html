@@ -63,7 +63,7 @@
 
         <p class="auth-footer">
           Already have an account?
-          <a href="login.html">Login</a>
+          <a href="login.html" id="loginLink">Login</a>
         </p>
 
       </div>
@@ -77,6 +77,12 @@
 
     const form = document.getElementById("signupForm");
     const submitBtn = document.getElementById("submitBtn");
+    const quizCode = new URLSearchParams(window.location.search).get("code");
+
+    if (quizCode) {
+      document.getElementById("loginLink").href =
+        `login.html?code=${encodeURIComponent(quizCode)}`;
+    }
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -117,7 +123,9 @@
         showAlert("alertBox", "Account created successfully!", "success");
 
         setTimeout(() => {
-          window.location.href = "dashboard.html";
+          window.location.href = quizCode
+            ? `quiz.html?code=${encodeURIComponent(quizCode)}`
+            : "dashboard.html";
         }, 1000);
       } catch (error) {
         showAlert("alertBox", error.message, "error");

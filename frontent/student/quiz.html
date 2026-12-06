@@ -447,16 +447,17 @@
   <script>
     lucide.createIcons();
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const quizCode = urlParams.get("code");
+
     // Auth check
     const token = getToken("student");
     const user = getUser("student");
 
     if (!token || !user) {
-      window.location.href = "login.html";
+      const next = quizCode ? `?code=${encodeURIComponent(quizCode)}` : "";
+      window.location.href = `login.html${next}`;
     }
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const quizCode = urlParams.get("code");
 
     let currentQuiz = null;
     let timerInterval = null;
@@ -487,7 +488,7 @@
 
       try {
         // CHANGED: token pass kiya taake backend check kar sake
-        const data = await apiCall(`/quiz/code/${quizCode}`, "GET", null, "student");
+        const data = await apiCall(`/quiz/code/${encodeURIComponent(quizCode)}`, "GET", null, "student");
         currentQuiz = data.quiz;
 
         document.getElementById("quizTopic").textContent = currentQuiz.topic;

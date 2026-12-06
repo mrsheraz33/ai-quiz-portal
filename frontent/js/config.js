@@ -1,5 +1,10 @@
 // frontend/js/config.js
-const API_BASE = "https://ai-quiz-portal-y0ym.onrender.com/api" || "http://localhost:5000/api";
+const isLocalHost = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const API_BASE =
+  window.API_BASE ||
+  (isLocalHost
+    ? "http://localhost:5000/api"
+    : "https://ai-quiz-portal-y0ym.onrender.com/api");
 
 // Token helpers
 function saveToken(role, token) {
@@ -22,7 +27,7 @@ function getUser(role) {
 function logout(role) {
   localStorage.removeItem(`${role}_token`);
   localStorage.removeItem(`${role}_user`);
-  window.location.href = role === "teacher" ? "login.html" : "login.html";
+  window.location.href = "login.html";
 }
 
 // API call helper
@@ -38,7 +43,15 @@ async function apiCall(endpoint, method = "GET", body = null, role = null) {
   if (body) options.body = JSON.stringify(body);
 
   const res = await fetch(`${API_BASE}${endpoint}`, options);
-  const data = await res.json();
+  const responseText = await res.text();
+  let data = {};
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      throw new Error(`The server returned an invalid response (${res.status})`);
+    }
+  }
 
   if (!res.ok) {
     throw new Error(data.message || "Something went wrong");
