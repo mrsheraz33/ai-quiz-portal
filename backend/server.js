@@ -13,7 +13,7 @@ const quizRoutes = require("./routes/quizRoutes");
 const app = express();
 
 const defaultAllowedOrigins = [
-  'http://localhost:3000', // Agar React/Vite default port 3000 ya 5173 hai toh woh bhi add kar sakte hain
+  'http://localhost:3000', // Add other React/Vite development ports here if needed
   'http://localhost:5173',
   'http://localhost:5500',
   'http://127.0.0.1:5500',

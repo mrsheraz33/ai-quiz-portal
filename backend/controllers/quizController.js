@@ -6,7 +6,7 @@ const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const { generateQuiz } = require("../services/geminiService");
 
-// Short unique code generate karo (e.g., a7x9k2)
+// Generate a short unique code (e.g., a7x9k2)
 const generateQuizCode = () => {
   return Math.random().toString(36).substring(2, 8);
 };
@@ -76,7 +76,7 @@ const getQuizByCode = async (req, res) => {
       return res.status(404).json({ message: "Quiz not found" });
     }
 
-    // Agar student logged in hai, toh check karo already attempted
+    // If the student is logged in, check whether they have already attempted the quiz
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
       try {
@@ -96,7 +96,7 @@ const getQuizByCode = async (req, res) => {
           });
         }
       } catch (e) {
-        // Token invalid — ignore, guest treat karo
+        // Invalid token — ignore it and treat the user as a guest
       }
     }
 

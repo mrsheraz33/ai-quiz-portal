@@ -493,7 +493,7 @@
   lucide.createIcons();
 
   // ========== HISTORY MANAGEMENT ==========
-  // Dashboard pe aate hi history se quiz page hatao
+  // Remove the quiz page from history when the dashboard loads
   if (window.history.length > 1) {
     window.history.replaceState(null, "", "dashboard.html");
   }
@@ -536,12 +536,12 @@
 
     let code = input;
 
-    // Agar URL hai to ?code= extract karo
+    // If the input is a URL, extract the ?code= parameter
     if (input.includes("code=")) {
       const match = input.match(/code=([a-zA-Z0-9]+)/);
       if (match) code = match[1];
     } else if (input.includes("/")) {
-      // Agar URL hai lekin code= nahi (galat link)
+      // If the input is a URL but does not contain a code parameter, report an invalid link
       showAlert("alertBox", "Invalid link. Make sure it contains '?code='", "error");
       return;
     }
@@ -551,7 +551,7 @@
       return;
     }
 
-    // Quiz page pe redirect
+    // Redirect to the quiz page
     window.location.href = `quiz.html?code=${code}`;
   });
 

@@ -3,7 +3,7 @@ const jwt = require("jsonwebtoken");
 const Teacher = require("../models/Teacher");
 const Student = require("../models/Student");
 
-// Token verify karo aur teacher attach karo
+// Verify the token and attach the teacher
 const protectTeacher = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -27,7 +27,7 @@ const protectTeacher = async (req, res, next) => {
   }
 };
 
-// Token verify karo aur student attach karo
+// Verify the token and attach the student
 const protectStudent = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;

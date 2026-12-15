@@ -487,7 +487,7 @@
       }
 
       try {
-        // CHANGED: token pass kiya taake backend check kar sake
+        // Pass the token so the backend can check for an existing attempt
         const data = await apiCall(`/quiz/code/${encodeURIComponent(quizCode)}`, "GET", null, "student");
         currentQuiz = data.quiz;
 
@@ -648,7 +648,7 @@
         sessionStorage.setItem("quizResult", JSON.stringify(data));
         window.location.href = "result.html";
       } catch (error) {
-        // Agar backend ne duplicate submit kaha, toh dashboard pe bhej do
+        // If the backend reports a duplicate submission, redirect to the dashboard
         if (error.message.toLowerCase().includes("already submitted")) {
           alert("You have already submitted this quiz. Redirecting to dashboard...");
           window.location.href = "dashboard.html";

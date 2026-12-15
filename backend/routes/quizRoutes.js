@@ -21,7 +21,7 @@ router.post("/create", protectTeacher, createQuiz);
 router.get("/records", protectTeacher, getAllRecords);
 router.get("/stats", protectTeacher, getDashboardStats);
 // Student routes
-router.get("/code/:code", getQuizByCode); // public (link se aata hai)
+router.get("/code/:code", getQuizByCode); // Public route for quiz links
 router.post("/submit", protectStudent, submitQuiz);
 router.get("/my-progress", protectStudent, getMyProgress);
 
