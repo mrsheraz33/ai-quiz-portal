@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Records — AI Quiz Portal</title>
+  <title>Records | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -231,6 +231,62 @@
       color: var(--gray-500);
     }
 
+    .records-search {
+      margin-bottom: 18px;
+      padding: 18px 20px;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius);
+      background: var(--white);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .records-search label {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--gray-700);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .records-search-field {
+      position: relative;
+      max-width: 560px;
+    }
+
+    .records-search-field [data-lucide] {
+      position: absolute;
+      top: 50%;
+      left: 14px;
+      width: 18px;
+      height: 18px;
+      color: var(--gray-400);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    .records-search input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px 10px 42px;
+      border: 1px solid var(--gray-200);
+      border-radius: 10px;
+      color: var(--gray-900);
+      font: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .records-search input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+
+    .records-search-status {
+      margin-top: 8px;
+      color: var(--gray-500);
+      font-size: 12px;
+    }
+
     /* ---------- Table Card ---------- */
     .table-card {
       background: var(--white);
@@ -290,6 +346,7 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      white-space: nowrap;
     }
 
     .student-name {
@@ -302,6 +359,13 @@
       font-size: 12px;
       color: var(--gray-500);
       font-family: 'Courier New', monospace;
+      white-space: nowrap;
+    }
+
+    .table th:last-child,
+    .table td:last-child {
+      width: 112px;
+      white-space: nowrap;
     }
 
     .score-cell {
@@ -364,6 +428,7 @@
       .sidebar { display: none; }
       .main-content { margin-left: 0; padding: 24px 16px; }
 
+      .records-search { padding: 16px; }
       .table-card { overflow-x: auto; }
       .table { min-width: 700px; }
     }
@@ -392,6 +457,10 @@
         <a href="generate.html" class="sidebar-link">
           <i data-lucide="sparkles"></i>
           Generate Quiz
+        </a>
+        <a href="history.html" class="sidebar-link">
+          <i data-lucide="history"></i>
+          Quiz History
         </a>
         <a href="records.html" class="sidebar-link active">
           <i data-lucide="bar-chart-3"></i>
@@ -460,6 +529,20 @@
         </div>
       </div>
 
+      <section class="records-search" aria-label="Search student records">
+        <label for="recordsSearch">Search records</label>
+        <div class="records-search-field">
+          <i data-lucide="search" aria-hidden="true"></i>
+          <input
+            type="search"
+            id="recordsSearch"
+            placeholder="Student name, Student ID, or quiz topic"
+            autocomplete="off"
+          />
+        </div>
+        <p class="records-search-status" id="recordsSearchStatus" aria-live="polite"></p>
+      </section>
+
       <!-- TABLE -->
       <div class="table-card" id="tableCard">
 
@@ -470,8 +553,8 @@
 
         <div class="empty-state" id="emptyState" style="display: none;">
           <i data-lucide="inbox"></i>
-          <h3>No records yet</h3>
-          <p>Once students attempt your quizzes, their results will appear here</p>
+          <h3 id="emptyStateTitle">No records yet</h3>
+          <p id="emptyStateMessage">Once students attempt your quizzes, their results will appear here</p>
         </div>
 
         <table class="table" id="recordsTable" style="display: none;">
@@ -501,6 +584,7 @@
     // Auth check
     const token = getToken("teacher");
     const user = getUser("teacher");
+    let allRecords = [];
 
     if (!token || !user) {
       window.location.href = "login.html";
@@ -515,12 +599,88 @@
       logout("teacher");
     });
 
+    function renderRecords() {
+      const empty = document.getElementById("emptyState");
+      const table = document.getElementById("recordsTable");
+      const tbody = document.getElementById("recordsBody");
+      const search = document.getElementById("recordsSearch").value.trim().toLowerCase();
+      const status = document.getElementById("recordsSearchStatus");
+      const filteredRecords = allRecords.filter((record) =>
+        [record.studentName, record.studentId, record.topic]
+          .some((value) => String(value || "").toLowerCase().includes(search))
+      );
+
+      updateStats(allRecords);
+
+      if (allRecords.length === 0 || filteredRecords.length === 0) {
+        table.style.display = "none";
+        empty.style.display = "block";
+        document.getElementById("emptyStateTitle").textContent = allRecords.length
+          ? "No matching records"
+          : "No records yet";
+        document.getElementById("emptyStateMessage").textContent = allRecords.length
+          ? "Try another student name, Student ID, or quiz topic."
+          : "Once students attempt your quizzes, their results will appear here";
+        status.textContent = allRecords.length
+          ? "No records match your search."
+          : "No records available to search.";
+        return;
+      }
+
+      empty.style.display = "none";
+      status.textContent = search
+        ? `Showing ${filteredRecords.length} of ${allRecords.length} attempts.`
+        : `Showing all ${allRecords.length} attempts.`;
+
+      tbody.innerHTML = filteredRecords.map((r) => {
+        const percentage = r.total > 0 ? (r.score / r.total) * 100 : 0;
+        let scoreClass = "low";
+        if (percentage >= 70) scoreClass = "good";
+        else if (percentage >= 40) scoreClass = "mid";
+
+        const statusBadge =
+          r.status === "completed"
+            ? '<span class="badge badge-success">Completed</span>'
+            : r.status === "auto-submitted"
+            ? '<span class="badge badge-warning">Auto-Submitted</span>'
+            : '<span class="badge badge-info">Started</span>';
+
+        const initial = (r.studentName || "?").charAt(0).toUpperCase();
+        const date = new Date(r.date).toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        });
+
+        return `
+          <tr>
+            <td>
+              <div class="student-cell">
+                <div class="student-avatar-sm">${initial}</div>
+                <div class="student-info">
+                  <span class="student-name">${r.studentName}</span>
+                  <span class="student-id">${r.studentId}</span>
+                </div>
+              </div>
+            </td>
+            <td>${r.topic}</td>
+            <td><span class="badge badge-info">${r.difficulty}</span></td>
+            <td><span class="score-cell ${scoreClass}">${r.score}/${r.total}</span></td>
+            <td>${statusBadge}</td>
+            <td><span class="date-cell">${date}</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      table.style.display = "table";
+      lucide.createIcons();
+    }
+
     // Load records
     async function loadRecords() {
       const loading = document.getElementById("loadingState");
       const empty = document.getElementById("emptyState");
       const table = document.getElementById("recordsTable");
-      const tbody = document.getElementById("recordsBody");
 
       loading.style.display = "block";
       empty.style.display = "none";
@@ -528,62 +688,13 @@
 
       try {
         const data = await apiCall("/quiz/records", "GET", null, "teacher");
-        const records = data.records || [];
+        allRecords = data.records || [];
 
         loading.style.display = "none";
-
-        if (records.length === 0) {
-          empty.style.display = "block";
-          updateStats([]);
-          return;
-        }
-
-        // Build rows
-        tbody.innerHTML = records.map((r) => {
-          const percentage = r.total > 0 ? (r.score / r.total) * 100 : 0;
-          let scoreClass = "low";
-          if (percentage >= 70) scoreClass = "good";
-          else if (percentage >= 40) scoreClass = "mid";
-
-          const statusBadge =
-            r.status === "completed"
-              ? '<span class="badge badge-success">Completed</span>'
-              : r.status === "auto-submitted"
-              ? '<span class="badge badge-warning">Auto-Submitted</span>'
-              : '<span class="badge badge-info">Started</span>';
-
-          const initial = (r.studentName || "?").charAt(0).toUpperCase();
-          const date = new Date(r.date).toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          });
-
-          return `
-            <tr>
-              <td>
-                <div class="student-cell">
-                  <div class="student-avatar-sm">${initial}</div>
-                  <div class="student-info">
-                    <span class="student-name">${r.studentName}</span>
-                    <span class="student-id">${r.studentId}</span>
-                  </div>
-                </div>
-              </td>
-              <td>${r.topic}</td>
-              <td><span class="badge badge-info">${r.difficulty}</span></td>
-              <td><span class="score-cell ${scoreClass}">${r.score}/${r.total}</span></td>
-              <td>${statusBadge}</td>
-              <td>${date}</td>
-            </tr>
-          `;
-        }).join("");
-
-        table.style.display = "table";
-        updateStats(records);
-        lucide.createIcons();
+        renderRecords();
       } catch (error) {
         loading.innerHTML = `<p style="color: var(--danger);">Failed to load: ${error.message}</p>`;
+        showAlert("recordsAlert", `Unable to load student records: ${error.message}`, "error");
       }
     }
 
@@ -609,6 +720,7 @@
 
     // Refresh button
     document.getElementById("refreshBtn").addEventListener("click", loadRecords);
+    document.getElementById("recordsSearch").addEventListener("input", renderRecords);
 
     // Initial load
     loadRecords();

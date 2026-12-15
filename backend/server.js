@@ -11,32 +11,7 @@ const studentRoutes = require("./routes/studentRoutes");
 const quizRoutes = require("./routes/quizRoutes");
 
 const app = express();
-
-const defaultAllowedOrigins = [
-  'http://localhost:3000', // Add other React/Vite development ports here if needed
-  'http://localhost:5173',
-  'http://localhost:5500',
-  'http://127.0.0.1:5500',
-  'https://aiquizportal33.vercel.app'
-];
-const allowedOrigins = new Set(
-  (process.env.CORS_ORIGINS || defaultAllowedOrigins.join(","))
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean)
-);
-
-app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin) return callback(null, true);
-    if (!allowedOrigins.has(origin)) {
-      const msg = 'The CORS policy for this site does not allow access from the specified Origin.';
-      return callback(new Error(msg), false);
-    }
-    return callback(null, true);
-  },
-  credentials: true
-}));
+app.use(cors())
 app.use(express.json({ limit: "1mb" }));
 
 app.use("/api/teacher", teacherRoutes);

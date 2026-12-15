@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Signup — AI Quiz Portal</title>
+  <title>Student Signup | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -29,7 +29,7 @@
 
         <div id="alertBox" class="alert"></div>
 
-        <form id="signupForm">
+        <form id="signupForm" novalidate>
 
           <div class="form-group">
             <label for="name">Full Name</label>
@@ -93,7 +93,24 @@
       const confirmPassword = document.getElementById("confirmPassword").value;
 
       if (!name || !studentId || !password || !confirmPassword) {
-        showAlert("alertBox", "Please fill all fields", "error");
+        const invalidInput = !name
+          ? document.getElementById("name")
+          : !studentId
+          ? document.getElementById("studentId")
+          : !password
+          ? document.getElementById("password")
+          : document.getElementById("confirmPassword");
+        showValidationError("Complete all fields before creating your account.", invalidInput);
+        return;
+      }
+
+      if (!isValidStudentId(studentId)) {
+        showValidationError("Enter a valid Student ID, such as 24-Arid-4836.", document.getElementById("studentId"));
+        return;
+      }
+
+      if (name.length < 2) {
+        showValidationError("Enter a name with at least 2 characters.", document.getElementById("name"));
         return;
       }
 
@@ -126,7 +143,7 @@
           window.location.href = quizCode
             ? `quiz.html?code=${encodeURIComponent(quizCode)}`
             : "dashboard.html";
-        }, 1000);
+        }, 1200);
       } catch (error) {
         showAlert("alertBox", error.message, "error");
         submitBtn.disabled = false;

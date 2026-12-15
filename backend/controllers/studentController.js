@@ -8,22 +8,28 @@ const generateToken = (id) => {
 };
 
 // Student ID format: 24-Arid-4836
-const studentIdPattern = /^\d{2}-[A-Za-z]+-\d{4}$/;
+const studentIdPattern = /^\d{2}-[A-Za-z]+-\d+$/;
 
 // Student Register
 const register = async (req, res) => {
   try {
-    const { name, studentId, password } = req.body;
+    const { name, studentId, password } = req.body || {};
+    const normalizedName = typeof name === "string" ? name.trim() : "";
+    const normalizedStudentId = typeof studentId === "string" ? studentId.trim() : "";
 
-    if (!name || !studentId || !password) {
+    if (!normalizedName || !normalizedStudentId || typeof password !== "string" || !password) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
     // Validate studentId format
-    if (!studentIdPattern.test(studentId)) {
+    if (!studentIdPattern.test(normalizedStudentId)) {
       return res.status(400).json({
         message: "Invalid Student ID format. Example: 24-Arid-4836",
       });
+    }
+
+    if (normalizedName.length < 2) {
+      return res.status(400).json({ message: "Name must be at least 2 characters" });
     }
 
     if (password.length < 6) {
@@ -33,7 +39,7 @@ const register = async (req, res) => {
     }
 
     // Check duplicate
-    const existing = await Student.findOne({ studentId });
+    const existing = await Student.findOne({ studentId: normalizedStudentId });
     if (existing) {
       return res.status(400).json({ message: "Student ID already registered" });
     }
@@ -41,8 +47,8 @@ const register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const student = await Student.create({
-      name,
-      studentId,
+      name: normalizedName,
+      studentId: normalizedStudentId,
       password: hashedPassword,
     });
 
@@ -63,13 +69,14 @@ const register = async (req, res) => {
 // Student Login
 const login = async (req, res) => {
   try {
-    const { studentId, password } = req.body;
+    const { studentId, password } = req.body || {};
+    const normalizedStudentId = typeof studentId === "string" ? studentId.trim() : "";
 
-    if (!studentId || !password) {
+    if (!normalizedStudentId || typeof password !== "string" || !password) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
-    const student = await Student.findOne({ studentId });
+    const student = await Student.findOne({ studentId: normalizedStudentId });
     if (!student) {
       return res.status(400).json({ message: "Invalid ID or password" });
     }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard — AI Quiz Portal</title>
+  <title>Dashboard | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -309,6 +309,17 @@
       border-bottom: 1px solid var(--gray-100);
     }
 
+    .table th:last-child,
+    .table td:last-child {
+      width: 112px;
+    }
+
+    .date-cell {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
     .table tbody tr:hover { background: var(--gray-50); }
     .table tbody tr:last-child td { border-bottom: none; }
 
@@ -602,7 +613,7 @@
             <td><span class="badge badge-info">${a.difficulty}</span></td>
             <td><span class="score-cell ${scoreClass}">${a.score}/${a.total}</span></td>
             <td>${statusBadge}</td>
-            <td>${date}</td>
+            <td><span class="date-cell">${date}</span></td>
           </tr>
         `;
       }).join("");
@@ -612,6 +623,7 @@
       lucide.createIcons();
     } catch (error) {
       loading.innerHTML = `<p style="color: var(--danger);">Failed to load: ${error.message}</p>`;
+      showAlert("alertBox", `Unable to load your progress: ${error.message}`, "error");
     }
   }
 

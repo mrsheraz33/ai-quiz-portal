@@ -11,11 +11,21 @@ const generateToken = (id) => {
 // Teacher Signup
 const signup = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body || {};
+    const normalizedName = typeof name === "string" ? name.trim() : "";
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
     // Validation
-    if (!name || !email || !password) {
+    if (!normalizedName || !normalizedEmail || typeof password !== "string" || !password) {
       return res.status(400).json({ message: "All fields are required" });
+    }
+
+    if (normalizedName.length < 2) {
+      return res.status(400).json({ message: "Name must be at least 2 characters" });
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ message: "Enter a valid email address" });
     }
 
     if (password.length < 6) {
@@ -25,7 +35,7 @@ const signup = async (req, res) => {
     }
 
     // Check if email exists
-    const existingTeacher = await Teacher.findOne({ email });
+    const existingTeacher = await Teacher.findOne({ email: normalizedEmail });
     if (existingTeacher) {
       return res.status(400).json({ message: "Email already registered" });
     }
@@ -35,8 +45,8 @@ const signup = async (req, res) => {
 
     // Create teacher
     const teacher = await Teacher.create({
-      name,
-      email,
+      name: normalizedName,
+      email: normalizedEmail,
       password: hashedPassword,
     });
 
@@ -58,13 +68,18 @@ const signup = async (req, res) => {
 // Teacher Login
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
+    const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
-    if (!email || !password) {
+    if (!normalizedEmail || typeof password !== "string" || !password) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
-    const teacher = await Teacher.findOne({ email });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ message: "Invalid email or password" });
+    }
+
+    const teacher = await Teacher.findOne({ email: normalizedEmail });
     if (!teacher) {
       return res.status(400).json({ message: "Invalid email or password" });
     }

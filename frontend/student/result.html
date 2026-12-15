@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Result — AI Quiz Portal</title>
+  <title>Result | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -246,6 +246,21 @@
       color: var(--gray-700);
     }
 
+    .correct-answer-callout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: #f0fdf4;
+      color: #166534;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .correct-answer-callout-label { font-weight: 800; }
+
     .answer-label {
       font-weight: 700;
       flex-shrink: 0;
@@ -354,7 +369,7 @@
       <i data-lucide="alert-triangle"></i>
     </div>
     <h2>No Result Found</h2>
-    <p>Please attempt a quiz to see your result.</p>
+    <p id="resultErrorMessage">Please attempt a quiz to see your result.</p>
     <a href="dashboard.html" class="btn btn-primary">
       <i data-lucide="arrow-left"></i>
       Back to Dashboard
@@ -419,7 +434,7 @@
 
     <!-- ACTIONS -->
     <div class="actions">
-      <a href="dashboard.html" class="btn btn-primary">
+      <a href="dashboard.html" class="btn btn-primary" id="resultBackLink">
         <i data-lucide="layout-dashboard"></i>
         Back to Dashboard
       </a>
@@ -435,8 +450,15 @@
     window.history.pushState(null, "", window.location.href);
     window.addEventListener("popstate", function () {
       window.history.pushState(null, "", window.location.href);
-      alert("You cannot go back to the quiz. Redirecting to dashboard...");
-      window.location.href = "dashboard.html";
+      showAlert("resultAlert", "You cannot return to the quiz. Returning to your dashboard.", "warning");
+      sessionStorage.removeItem("quizResult");
+      setTimeout(() => {
+        window.location.href = "dashboard.html";
+      }, 1200);
+    });
+
+    document.getElementById("resultBackLink").addEventListener("click", () => {
+      sessionStorage.removeItem("quizResult");
     });
 
     // Auth check
@@ -449,13 +471,37 @@
     const raw = sessionStorage.getItem("quizResult");
 
     if (!raw) {
+      showResultError("Please attempt a quiz to see your result.");
+    } else {
+      try {
+        const result = JSON.parse(raw);
+        if (!result || typeof result !== "object") {
+          throw new Error("Stored result is not valid");
+        }
+        renderResult(result);
+      } catch (error) {
+        console.error("Unable to read quiz result:", error.message);
+        sessionStorage.removeItem("quizResult");
+        showResultError("Your result could not be loaded. Please complete the quiz again.");
+      }
+    }
+
+    function showResultError(message) {
       document.getElementById("loadingState").style.display = "none";
       document.getElementById("errorState").style.display = "block";
+      document.getElementById("resultErrorMessage").textContent = message;
+      showAlert("resultAlert", message, "error");
       lucide.createIcons();
-    } else {
-      const result = JSON.parse(raw);
-      renderResult(result);
-      sessionStorage.removeItem("quizResult");
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character]);
     }
 
     function renderResult(result) {
@@ -465,7 +511,9 @@
       const score = result.score || 0;
       const total = result.total || 0;
       const percent = total > 0 ? Math.round((score / total) * 100) : 0;
-      const details = result.details || [];
+      const details = Array.isArray(result.details)
+        ? result.details.filter((detail) => detail && typeof detail === "object")
+        : [];
 
       document.getElementById("scoreValue").textContent = score;
       document.getElementById("totalValue").textContent = total;
@@ -475,7 +523,7 @@
       if (percent === 100) message = "Perfect! Outstanding performance!";
       else if (percent >= 80) message = "Excellent work!";
       else if (percent >= 60) message = "Good job! Keep it up.";
-      else if (percent >= 40) message = "Not bad — review and try again!";
+      else if (percent >= 40) message = "Not bad, review and try again!";
       else message = "Don't worry, review the answers and try again.";
       document.getElementById("scoreMessage").textContent = message;
 
@@ -527,7 +575,7 @@
               answerHtml += `
                 <div class="answer-item ${d.isCorrect ? "correct" : "incorrect"}">
                   <span class="answer-label">Your answer:</span>
-                  <span>${d.selected} ${d.isCorrect ? "(Correct)" : "(Incorrect)"}</span>
+                  <span>${escapeHtml(d.selected)} ${d.isCorrect ? "(Correct)" : "(Incorrect)"}</span>
                 </div>
               `;
             } else {
@@ -539,21 +587,21 @@
               `;
             }
 
-            if (!d.isCorrect) {
-              answerHtml += `
-                <div class="answer-item correct">
-                  <span class="answer-label">Correct answer:</span>
-                  <span>${d.correct}</span>
+            const correctAnswerHtml = !d.isCorrect
+              ? `
+                <div class="correct-answer-callout">
+                  <span class="correct-answer-callout-label">Correct answer:</span>
+                  <span>${escapeHtml(d.correct)}</span>
                 </div>
-              `;
-            }
+              `
+              : "";
 
             let explanationHtml = "";
             if (d.explanation) {
               explanationHtml = `
                 <div class="explanation-box">
                   <strong>Explanation</strong>
-                  ${d.explanation}
+                  ${escapeHtml(d.explanation)}
                 </div>
               `;
             }
@@ -568,7 +616,8 @@
                     <span style="color: var(--gray-400); font-size: 13px; font-weight: 600;">
                       Q${idx + 1}.
                     </span>
-                    ${d.question}
+                    ${escapeHtml(d.question)}
+                    ${correctAnswerHtml}
                   </div>
                 </div>
                 <div class="answer-row">

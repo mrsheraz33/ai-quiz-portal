@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quiz — AI Quiz Portal</title>
+  <title>Quiz | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -93,6 +93,79 @@
       padding: 32px 24px 60px;
     }
 
+    .quiz-layout {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      align-items: start;
+      gap: 20px;
+    }
+
+    .question-nav-panel {
+      position: sticky;
+      top: 100px;
+      padding: 18px;
+      background: var(--white);
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .question-nav-heading {
+      margin-bottom: 14px;
+      color: var(--gray-900);
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .question-nav-progress {
+      display: block;
+      margin-top: 4px;
+      color: var(--gray-500);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .question-nav-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .question-nav-item {
+      min-width: 0;
+      aspect-ratio: 1;
+      border: 1px solid var(--gray-200);
+      border-radius: 9px;
+      background: var(--white);
+      color: var(--gray-700);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .question-nav-item:hover,
+    .question-nav-item[aria-current="true"] {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .question-nav-item.answered {
+      border-color: #a7f3d0;
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .question-nav-item.answered[aria-current="true"] {
+      border-color: var(--primary);
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+
+    .quiz-main { min-width: 0; }
+
     .warning-banner {
       background: #fef3c7;
       border: 1px solid #fde68a;
@@ -121,6 +194,7 @@
       padding: 32px;
       margin-bottom: 20px;
       box-shadow: var(--shadow-sm);
+      scroll-margin-top: 100px;
     }
 
     .question-header {
@@ -363,6 +437,16 @@
     /* ---------- Responsive ---------- */
     @media (max-width: 640px) {
       .quiz-content { padding: 24px 16px 40px; }
+      .quiz-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .question-nav-panel { top: 76px; z-index: 20; padding: 12px; }
+      .question-nav-heading { margin-bottom: 8px; }
+      .question-nav-list {
+        grid-auto-columns: 42px;
+        grid-auto-flow: column;
+        grid-template-columns: none;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
       .question-card { padding: 24px 20px; }
       .submit-bar { padding: 20px; flex-direction: column; align-items: stretch; }
       .submit-bar .btn { width: 100%; }
@@ -385,7 +469,7 @@
       <i data-lucide="alert-triangle"></i>
     </div>
     <h2>Quiz Not Found</h2>
-    <p>The quiz link is invalid or expired.</p>
+    <p id="errorMessage">The quiz link is invalid or expired.</p>
   </div>
 
   <!-- MAIN CONTENT -->
@@ -414,17 +498,29 @@
       </div>
 
       <form id="quizForm">
-        <div id="questionsContainer"></div>
+        <div class="quiz-layout">
+          <aside class="question-nav-panel" aria-label="Question navigation">
+            <div class="question-nav-heading">
+              Questions
+              <span class="question-nav-progress"><span id="navAnsweredCount">0</span> / <span id="navTotalCount">0</span> answered</span>
+            </div>
+            <nav class="question-nav-list" id="questionNavigator" aria-label="Jump to question"></nav>
+          </aside>
 
-        <div class="submit-bar">
-          <div class="submit-info">
-            <span class="submit-info-label">Progress</span>
-            <span class="submit-info-value"><span id="answeredCount">0</span> / <span id="totalCount">0</span> answered</span>
+          <div class="quiz-main">
+            <div id="questionsContainer"></div>
+
+            <div class="submit-bar">
+              <div class="submit-info">
+                <span class="submit-info-label">Progress</span>
+                <span class="submit-info-value"><span id="answeredCount">0</span> / <span id="totalCount">0</span> answered</span>
+              </div>
+              <button type="submit" class="btn btn-primary" id="submitBtn">
+                <i data-lucide="check-circle-2"></i>
+                Submit Quiz
+              </button>
+            </div>
           </div>
-          <button type="submit" class="btn btn-primary" id="submitBtn">
-            <i data-lucide="check-circle-2"></i>
-            Submit Quiz
-          </button>
         </div>
       </form>
 
@@ -473,15 +569,22 @@
     const timerText = document.getElementById("timerText");
     const answeredCountEl = document.getElementById("answeredCount");
     const totalCountEl = document.getElementById("totalCount");
+    const questionNavigator = document.getElementById("questionNavigator");
+    const navAnsweredCountEl = document.getElementById("navAnsweredCount");
+    const navTotalCountEl = document.getElementById("navTotalCount");
     const overlay = document.getElementById("overlay");
     const overlayTitle = document.getElementById("overlayTitle");
     const overlayMessage = document.getElementById("overlayMessage");
 
     // ---------- Load Quiz ----------
     async function loadQuiz() {
+      sessionStorage.removeItem("quizResult");
       if (!quizCode) {
         loadingState.style.display = "none";
         errorState.style.display = "block";
+        const message = "This quiz link is missing a valid quiz code.";
+        document.getElementById("errorMessage").textContent = message;
+        showAlert("quizAlert", message, "error");
         lucide.createIcons();
         return;
       }
@@ -489,7 +592,33 @@
       try {
         // Pass the token so the backend can check for an existing attempt
         const data = await apiCall(`/quiz/code/${encodeURIComponent(quizCode)}`, "GET", null, "student");
-        currentQuiz = data.quiz;
+        const quiz = data && data.quiz;
+        if (
+          !quiz ||
+          typeof quiz.id !== "string" ||
+          !quiz.id ||
+          typeof quiz.topic !== "string" ||
+          !quiz.topic.trim() ||
+          !Array.isArray(quiz.questions) ||
+          quiz.questions.length < 3 ||
+          quiz.questions.length > 20 ||
+          quiz.questions.some((question) =>
+            !question ||
+            typeof question._id !== "string" ||
+            !question._id.trim() ||
+            typeof question.question !== "string" ||
+            !question.question.trim() ||
+            !Array.isArray(question.options) ||
+            question.options.length !== 4 ||
+            question.options.some((option) => typeof option !== "string" || !option.trim())
+          ) ||
+          !Number.isInteger(quiz.timeLimit) ||
+          quiz.timeLimit < 1 ||
+          quiz.timeLimit > 120
+        ) {
+          throw new Error("The quiz data is incomplete or invalid. Please check the link or contact your teacher.");
+        }
+        currentQuiz = quiz;
 
         document.getElementById("quizTopic").textContent = currentQuiz.topic;
 
@@ -502,13 +631,17 @@
       } catch (error) {
         // CHANGED: already attempted check
         if (error.message.toLowerCase().includes("already attempted")) {
-          alert("You have already attempted this quiz. Redirecting to dashboard...");
-          window.location.href = "dashboard.html";
+          showAlert("quizAlert", "You have already attempted this quiz. Returning to your dashboard.", "error");
+          setTimeout(() => {
+            window.location.href = "dashboard.html";
+          }, 1200);
           return;
         }
 
         loadingState.style.display = "none";
         errorState.style.display = "block";
+        document.getElementById("errorMessage").textContent = error.message;
+        showAlert("quizAlert", error.message, "error");
         lucide.createIcons();
       }
     }
@@ -517,6 +650,18 @@
     function renderQuestions() {
       const letters = ["A", "B", "C", "D", "E", "F"];
       totalCountEl.textContent = currentQuiz.questions.length;
+      navTotalCountEl.textContent = currentQuiz.questions.length;
+      questionNavigator.innerHTML = currentQuiz.questions
+        .map((question, index) => `
+          <button
+            type="button"
+            class="question-nav-item"
+            data-question-index="${index}"
+            aria-label="Go to question ${index + 1}"
+            aria-current="${index === 0}"
+          >${index + 1}</button>
+        `)
+        .join("");
 
       questionsContainer.innerHTML = currentQuiz.questions
         .map((q, idx) => {
@@ -531,7 +676,7 @@
             .join("");
 
           return `
-            <div class="question-card">
+            <div class="question-card" id="question-${idx + 1}" tabindex="-1">
               <div class="question-header">
                 <div class="question-number">${idx + 1}</div>
                 <div class="question-text">${q.question}</div>
@@ -545,6 +690,7 @@
       questionsContainer.querySelectorAll("input[type=radio]").forEach((input) => {
         input.addEventListener("change", updateAnsweredCount);
       });
+      updateAnsweredCount();
     }
 
     function updateAnsweredCount() {
@@ -553,7 +699,35 @@
         if (document.querySelector(`input[name="q_${q._id}"]:checked`)) answered++;
       });
       answeredCountEl.textContent = answered;
+      navAnsweredCountEl.textContent = answered;
+      questionNavigator.querySelectorAll(".question-nav-item").forEach((button) => {
+        const index = Number(button.dataset.questionIndex);
+        const question = currentQuiz.questions[index];
+        const hasAnswer = Boolean(
+          document.querySelector(`input[name="q_${question._id}"]:checked`)
+        );
+        button.classList.toggle("answered", hasAnswer);
+        button.setAttribute(
+          "aria-label",
+          `Question ${index + 1}${hasAnswer ? ", answered" : ", unanswered"}`
+        );
+      });
     }
+
+    questionNavigator.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-question-index]");
+      if (!button) return;
+
+      const questionIndex = Number(button.dataset.questionIndex);
+      if (!Number.isInteger(questionIndex) || questionIndex < 0 || questionIndex >= currentQuiz.questions.length) return;
+
+      const questionCard = document.getElementById(`question-${questionIndex + 1}`);
+      if (!questionCard) return;
+      questionCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      questionNavigator.querySelectorAll(".question-nav-item").forEach((item) => {
+        item.setAttribute("aria-current", String(item === button));
+      });
+    });
 
     // ---------- Timer ----------
     function startTimer(seconds) {
@@ -646,22 +820,23 @@
         );
 
         sessionStorage.setItem("quizResult", JSON.stringify(data));
-        window.location.href = "result.html";
+        showAlert("quizAlert", "Quiz submitted successfully. Opening your results...", "success", 2500);
+        setTimeout(() => {
+          window.location.href = "result.html";
+        }, 700);
       } catch (error) {
         // If the backend reports a duplicate submission, redirect to the dashboard
         if (error.message.toLowerCase().includes("already submitted")) {
-          alert("You have already submitted this quiz. Redirecting to dashboard...");
-          window.location.href = "dashboard.html";
+          showAlert("quizAlert", "You have already submitted this quiz. Returning to your dashboard.", "error");
+          setTimeout(() => {
+            window.location.href = "dashboard.html";
+          }, 1200);
           return;
         }
 
-        sessionStorage.setItem("quizResult", JSON.stringify({
-          score: 0,
-          total: currentQuiz.questions.length,
-          details: [],
-          error: error.message,
-        }));
-        window.location.href = "result.html";
+        submitted = false;
+        overlay.classList.remove("show");
+        showAlert("quizAlert", `Unable to submit your quiz: ${error.message}. Your answers are still on this page. Please try again.`, "error", 6000);
       }
     }
 

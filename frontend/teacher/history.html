@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz History | AI Quiz Portal</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background: var(--gray-50); }
+
+    .dashboard-layout { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 260px;
+      background: var(--white);
+      border-right: 1px solid var(--gray-200);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 100;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      margin-bottom: 32px;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--gray-900);
+      text-decoration: none;
+    }
+
+    .sidebar-brand-icon {
+      width: 38px;
+      height: 38px;
+      background: var(--primary);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand-icon [data-lucide] { color: var(--white); }
+
+    .sidebar-section-title {
+      padding: 0 12px;
+      margin-bottom: 10px;
+      color: var(--gray-400);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    .sidebar-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+
+    .sidebar-link {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      color: var(--gray-700);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .sidebar-link:hover { background: var(--gray-100); color: var(--gray-900); }
+    .sidebar-link.active { background: var(--primary-light); color: var(--primary); }
+    .sidebar-link [data-lucide] { width: 19px; height: 19px; }
+
+    .sidebar-footer { border-top: 1px solid var(--gray-200); padding-top: 16px; }
+    .sidebar-user { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+    .avatar {
+      width: 38px;
+      height: 38px;
+      background: var(--primary);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--white);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .sidebar-user-info { flex: 1; min-width: 0; }
+    .sidebar-user-name, .sidebar-user-email {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sidebar-user-name { color: var(--gray-900); font-size: 14px; font-weight: 700; }
+    .sidebar-user-email { color: var(--gray-500); font-size: 12px; }
+    .logout-btn {
+      display: flex;
+      padding: 6px;
+      color: var(--gray-500);
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+    .logout-btn:hover { color: var(--danger); }
+
+    .main-content { flex: 1; min-width: 0; margin-left: 260px; padding: 40px 48px; }
+    .main-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 28px; }
+    .main-header h1 { margin-bottom: 6px; color: var(--gray-900); font-size: 30px; font-weight: 800; }
+    .main-header p { color: var(--gray-500); font-size: 15px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; }
+    .refresh-btn { min-height: 44px; padding: 10px 14px; border: 1px solid var(--gray-200); border-radius: 10px; background: var(--white); color: var(--gray-700); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .refresh-btn:hover:not(:disabled) { background: var(--gray-50); }
+    .refresh-btn:disabled { opacity: 0.6; cursor: wait; }
+
+    .history-card {
+      overflow: hidden;
+      background: var(--white);
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .history-table { width: 100%; border-collapse: collapse; }
+    .history-table th {
+      padding: 14px 18px;
+      background: var(--gray-50);
+      border-bottom: 1px solid var(--gray-200);
+      color: var(--gray-700);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-align: left;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .history-table td { padding: 16px 18px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); font-size: 14px; }
+    .history-table tr:last-child td { border-bottom: 0; }
+    .quiz-topic { color: var(--gray-900); font-weight: 700; overflow-wrap: anywhere; }
+    .quiz-date { white-space: nowrap; }
+    .quiz-actions { display: flex; gap: 8px; white-space: nowrap; }
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 7px 10px;
+      border: 1px solid var(--gray-200);
+      border-radius: 8px;
+      background: var(--white);
+      color: var(--gray-700);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .action-btn:hover { background: var(--gray-50); border-color: var(--gray-300); }
+    .action-btn.delete { color: var(--danger); }
+    .action-btn.delete:hover { background: #fef2f2; border-color: #fecaca; }
+    .action-btn.assign { color: var(--primary); }
+    .action-btn.assign:hover { background: var(--primary-light); border-color: #c7d2fe; }
+    .action-btn [data-lucide] { width: 15px; height: 15px; }
+
+    .page-state { padding: 56px 20px; color: var(--gray-500); text-align: center; }
+    .page-state h2 { margin: 0 0 8px; color: var(--gray-900); font-size: 18px; }
+    .page-state p { margin-bottom: 18px; }
+    .page-state .state-icon { width: 42px; height: 42px; margin-bottom: 12px; color: var(--gray-300); }
+    #pageAlert { margin-bottom: 16px; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.56);
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .edit-modal {
+      display: flex;
+      flex-direction: column;
+      width: min(760px, 100%);
+      max-height: min(92vh, 900px);
+      overflow: hidden;
+      border-radius: 18px;
+      background: var(--white);
+      box-shadow: var(--shadow-xl);
+    }
+    .edit-modal > form { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; overflow: hidden; }
+    .share-modal {
+      width: min(480px, 100%);
+      padding: 24px;
+      border-radius: 18px;
+      background: var(--white);
+      box-shadow: var(--shadow-xl);
+    }
+    .share-modal h2 { margin-bottom: 8px; color: var(--gray-900); font-size: 21px; }
+    .share-modal p { margin-bottom: 18px; color: var(--gray-500); font-size: 14px; }
+    .share-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    .modal-header, .modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 24px; }
+    .modal-header { border-bottom: 1px solid var(--gray-200); }
+    .modal-header h2 { color: var(--gray-900); font-size: 20px; }
+    .modal-header p { margin-top: 3px; color: var(--gray-500); font-size: 13px; }
+    .modal-close { padding: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--gray-500); cursor: pointer; }
+    .modal-close:hover { background: var(--gray-100); }
+    .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 22px 24px; }
+    .edit-meta { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; }
+    .history-page .form-group { margin-bottom: 16px; }
+    .history-page .form-group label { margin-bottom: 4px; }
+    .history-page .form-group textarea { min-height: 76px; resize: vertical; }
+    .question-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+    .question-toolbar h3 { color: var(--gray-900); font-size: 16px; }
+    .regenerate-btn { min-height: 40px; padding: 9px 14px; }
+    .regenerate-btn .spinner { border-color: rgba(79, 70, 229, 0.2); border-top-color: var(--primary); }
+    .editor-note { margin-bottom: 14px; color: var(--gray-500); font-size: 13px; }
+    .question-editor { margin-top: 18px; padding: 18px; border: 1px solid var(--gray-200); border-radius: 12px; background: #fbfcff; }
+    .question-editor h3 { margin-bottom: 14px; color: var(--gray-900); font-size: 15px; }
+    .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .modal-footer { justify-content: flex-end; border-top: 1px solid var(--gray-200); }
+    .modal-footer .btn { min-width: 130px; }
+    .history-page .btn-secondary { border: 1px solid var(--gray-200); }
+
+    @media (max-width: 1000px) {
+      .main-content { padding: 32px 24px; }
+      .history-card { overflow-x: auto; }
+      .history-table { min-width: 760px; }
+    }
+
+    @media (max-width: 700px) {
+      .sidebar { display: none; }
+      .main-content { margin-left: 0; padding: 24px 16px; }
+      .main-header h1 { font-size: 25px; }
+      .main-header { align-items: flex-start; flex-direction: column; }
+      .header-actions { width: 100%; }
+      .header-actions > * { flex: 1; }
+      .refresh-btn { white-space: nowrap; }
+      .history-card { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+      .history-table { display: block; min-width: 0; }
+      .history-table thead { display: none; }
+      .history-table tbody { display: grid; gap: 12px; }
+      .history-table tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 14px;
+        padding: 12px 16px;
+        border: 1px solid var(--gray-200);
+        border-radius: var(--radius);
+        background: var(--white);
+      }
+      .history-table td {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 9px 0;
+        border: 0;
+      }
+      .history-table td::before {
+        content: attr(data-label);
+        color: var(--gray-500);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+      }
+      .history-table td:first-child,
+      .history-table td:last-child { grid-column: 1 / -1; }
+      .quiz-actions { flex-wrap: wrap; }
+      .edit-meta { grid-template-columns: 1fr 1fr; }
+      .edit-meta .form-group:first-child { grid-column: 1 / -1; }
+      .modal-backdrop { padding: 10px; }
+      .modal-header, .modal-footer { padding: 16px; }
+      .modal-body { padding: 16px; }
+      .question-editor { padding: 14px; }
+      .option-grid { grid-template-columns: 1fr; }
+      .modal-footer .btn { flex: 1; min-width: 0; }
+      .question-toolbar { align-items: flex-start; flex-direction: column; }
+      .regenerate-btn { width: 100%; }
+      .share-modal { padding: 20px; }
+      .share-actions { flex-direction: column-reverse; }
+      .share-actions .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body class="history-page">
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <a href="dashboard.html" class="sidebar-brand">
+        <div class="sidebar-brand-icon"><i data-lucide="brain-circuit"></i></div>
+        AI Quiz Portal
+      </a>
+      <div class="sidebar-section-title">Menu</div>
+      <nav class="sidebar-nav">
+        <a href="dashboard.html" class="sidebar-link"><i data-lucide="layout-dashboard"></i>Dashboard</a>
+        <a href="generate.html" class="sidebar-link"><i data-lucide="sparkles"></i>Generate Quiz</a>
+        <a href="history.html" class="sidebar-link active"><i data-lucide="history"></i>Quiz History</a>
+        <a href="records.html" class="sidebar-link"><i data-lucide="bar-chart-3"></i>Records</a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <div class="avatar" id="userAvatar">T</div>
+          <div class="sidebar-user-info">
+            <div class="sidebar-user-name" id="userName">Teacher</div>
+            <div class="sidebar-user-email" id="userEmail">teacher@example.com</div>
+          </div>
+          <button class="logout-btn" id="logoutBtn" title="Logout"><i data-lucide="log-out"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="main-header">
+        <div>
+          <h1>Quiz History</h1>
+          <p>Review, edit, or remove quizzes you have created.</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="refresh-btn" id="refreshQuizzesBtn"><i data-lucide="refresh-cw"></i> Refresh</button>
+          <a href="generate.html" class="btn btn-primary"><i data-lucide="plus"></i> Create Quiz</a>
+        </div>
+      </header>
+
+      <div id="pageAlert" class="alert"></div>
+      <div id="loadingState" class="history-card page-state">Loading your quizzes...</div>
+      <div id="emptyState" class="history-card page-state" hidden>
+        <i data-lucide="folder-clock" class="state-icon"></i>
+        <h2>No quizzes yet</h2>
+        <p>Quizzes you create will appear here.</p>
+        <a href="generate.html" class="btn btn-primary"><i data-lucide="sparkles"></i> Generate your first quiz</a>
+      </div>
+      <div id="errorState" class="history-card page-state" hidden></div>
+      <div class="history-card" id="historyCard" hidden>
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Quiz</th>
+              <th>Difficulty</th>
+              <th>Questions</th>
+              <th>Time Limit</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="quizList"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="editModal" hidden>
+    <section class="edit-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="modalTitle">Edit Quiz</h2>
+          <p>Edits affect future attempts. Existing student results are kept.</p>
+        </div>
+        <button type="button" class="modal-close" id="closeModalBtn" aria-label="Close editor"><i data-lucide="x"></i></button>
+      </header>
+      <form id="editQuizForm" novalidate>
+        <div class="modal-body">
+          <div id="editAlert" class="alert"></div>
+          <div class="edit-meta">
+            <div class="form-group">
+              <label for="editTopic">Topic</label>
+              <input id="editTopic" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="editDifficulty">Difficulty</label>
+              <select id="editDifficulty" required>
+                <option value="Easy">Easy</option>
+                <option value="Medium">Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="editTimeLimit">Time (minutes)</label>
+              <input id="editTimeLimit" type="number" min="1" max="120" required />
+            </div>
+          </div>
+          <div class="question-toolbar">
+            <h3>Questions</h3>
+            <button type="button" class="btn btn-secondary regenerate-btn" id="regenerateBtn">
+              <i data-lucide="sparkles"></i> Regenerate with AI
+            </button>
+          </div>
+          <p class="editor-note">AI regeneration replaces the current questions immediately. Existing student results stay unchanged and the quiz link stays the same.</p>
+          <div id="questionEditors"></div>
+        </div>
+        <footer class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelEditBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveQuizBtn"><i data-lucide="save"></i> Save Changes</button>
+        </footer>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="shareModal" hidden>
+    <section class="share-modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <h2 id="shareTitle">Assign Quiz Again</h2>
+      <p>Share this existing link with another student or class. Students who have not attempted the quiz can take it; each student can submit only once.</p>
+      <div class="form-group">
+        <label for="shareLink">Quiz link</label>
+        <input id="shareLink" type="url" readonly />
+      </div>
+      <div id="shareAlert" class="alert"></div>
+      <div class="share-actions">
+        <button type="button" class="btn btn-secondary" id="closeShareBtn">Close</button>
+        <button type="button" class="btn btn-primary" id="copyShareBtn"><i data-lucide="copy"></i> Copy Link</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script>
+    lucide.createIcons();
+
+    const token = getToken("teacher");
+    const user = getUser("teacher");
+    const quizList = document.getElementById("quizList");
+    const editModal = document.getElementById("editModal");
+    const editForm = document.getElementById("editQuizForm");
+    const shareModal = document.getElementById("shareModal");
+    const historyCacheKey = user && user.id ? `teacher_quiz_history_${user.id}` : null;
+    let quizzes = [];
+
+    if (!token || !user) {
+      window.location.href = "login.html";
+    } else {
+      document.getElementById("userName").textContent = user.name;
+      document.getElementById("userEmail").textContent = user.email;
+      document.getElementById("userAvatar").textContent = user.name.charAt(0).toUpperCase();
+      loadQuizzes();
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", () => logout("teacher"));
+    document.getElementById("refreshQuizzesBtn").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await loadQuizzes(true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character]);
+    }
+
+    function formatDate(value) {
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? "Unknown"
+        : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    function readQuizzesCache() {
+      if (!historyCacheKey) return null;
+      try {
+        const cached = sessionStorage.getItem(historyCacheKey);
+        if (!cached) return null;
+        const parsed = JSON.parse(cached);
+        if (!Array.isArray(parsed)) throw new Error("Cached quiz history is invalid");
+        return parsed;
+      } catch (error) {
+        console.error("Unable to read cached quiz history:", error.message);
+        try {
+          sessionStorage.removeItem(historyCacheKey);
+        } catch (cleanupError) {
+          console.error("Unable to remove invalid quiz history cache:", cleanupError.message);
+        }
+        return null;
+      }
+    }
+
+    function saveQuizzesCache() {
+      if (!historyCacheKey) return;
+      try {
+        sessionStorage.setItem(historyCacheKey, JSON.stringify(quizzes));
+      } catch (error) {
+        console.error("Unable to save cached quiz history:", error.message);
+      }
+    }
+
+    function renderQuizzes() {
+      const loading = document.getElementById("loadingState");
+      const empty = document.getElementById("emptyState");
+      const error = document.getElementById("errorState");
+      const card = document.getElementById("historyCard");
+      loading.hidden = true;
+      error.hidden = true;
+
+      if (quizzes.length === 0) {
+        empty.hidden = false;
+        card.hidden = true;
+        lucide.createIcons();
+        return;
+      }
+
+      empty.hidden = true;
+      quizList.innerHTML = quizzes.map((quiz) => `
+          <tr>
+            <td data-label="Quiz"><span class="quiz-topic">${escapeHtml(quiz.topic)}</span></td>
+            <td data-label="Difficulty"><span class="badge badge-info">${escapeHtml(quiz.difficulty)}</span></td>
+            <td data-label="Questions">${quiz.questions.length}</td>
+            <td data-label="Time Limit">${quiz.timeLimit} min</td>
+            <td class="quiz-date" data-label="Created">${formatDate(quiz.createdAt)}</td>
+            <td data-label="Actions">
+              <div class="quiz-actions">
+                <button type="button" class="action-btn" data-action="edit" data-id="${escapeHtml(quiz._id)}">
+                  <i data-lucide="pencil"></i>Edit
+                </button>
+                <button type="button" class="action-btn assign" data-action="assign" data-id="${escapeHtml(quiz._id)}">
+                  <i data-lucide="send"></i>Assign Again
+                </button>
+                <button type="button" class="action-btn delete" data-action="delete" data-id="${escapeHtml(quiz._id)}">
+                  <i data-lucide="trash-2"></i>Delete
+                </button>
+              </div>
+            </td>
+          </tr>
+        `).join("");
+      card.hidden = false;
+      lucide.createIcons();
+    }
+
+    async function loadQuizzes(forceRefresh = false) {
+      if (!forceRefresh) {
+        const cachedQuizzes = readQuizzesCache();
+        if (cachedQuizzes !== null) {
+          quizzes = cachedQuizzes;
+          renderQuizzes();
+          return;
+        }
+      }
+
+      const loading = document.getElementById("loadingState");
+      const empty = document.getElementById("emptyState");
+      const error = document.getElementById("errorState");
+      const card = document.getElementById("historyCard");
+      loading.hidden = false;
+      empty.hidden = true;
+      error.hidden = true;
+      card.hidden = true;
+
+      try {
+        const data = await apiCall("/quiz/mine", "GET", null, "teacher");
+        quizzes = data.quizzes || [];
+        saveQuizzesCache();
+        renderQuizzes();
+      } catch (requestError) {
+        loading.hidden = true;
+        error.textContent = `Unable to load quiz history: ${requestError.message}`;
+        error.hidden = false;
+        showAlert("pageAlert", `Unable to load quiz history: ${requestError.message}`, "error");
+      }
+    }
+
+    function updateCachedQuiz(updatedQuiz) {
+      quizzes = quizzes.map((quiz) => quiz._id === updatedQuiz._id ? updatedQuiz : quiz);
+      saveQuizzesCache();
+      renderQuizzes();
+    }
+
+    function openShareModal(quiz) {
+      const link = `${window.location.origin}/student/quiz.html?code=${encodeURIComponent(quiz.quizCode)}`;
+      document.getElementById("shareLink").value = link;
+      document.getElementById("shareAlert").className = "alert";
+      shareModal.hidden = false;
+      document.body.style.overflow = "hidden";
+      document.getElementById("shareLink").select();
+    }
+
+    function closeShareModal() {
+      shareModal.hidden = true;
+      document.body.style.overflow = "";
+    }
+
+    document.getElementById("copyShareBtn").addEventListener("click", () => {
+      const input = document.getElementById("shareLink");
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        input.focus();
+        input.select();
+        showAlert("shareAlert", "Clipboard access is unavailable. Copy the selected link manually.", "error");
+        return;
+      }
+
+      navigator.clipboard.writeText(input.value)
+        .then(() => showAlert("shareAlert", "Quiz link copied.", "success"))
+        .catch((error) => {
+          console.error("Unable to copy quiz link:", error.message);
+          showAlert("shareAlert", "Could not copy the link. Select and copy it manually.", "error");
+        });
+    });
+
+    document.getElementById("closeShareBtn").addEventListener("click", closeShareModal);
+    shareModal.addEventListener("click", (event) => {
+      if (event.target === shareModal) closeShareModal();
+    });
+
+    function openEditor(quiz) {
+      document.getElementById("editTopic").value = quiz.topic;
+      document.getElementById("editDifficulty").value = quiz.difficulty;
+      document.getElementById("editTimeLimit").value = quiz.timeLimit;
+      editForm.dataset.quizId = quiz._id;
+      document.getElementById("editAlert").className = "alert";
+
+      renderQuestionEditors(quiz.questions);
+      editModal.hidden = false;
+      document.body.style.overflow = "hidden";
+      lucide.createIcons();
+      document.getElementById("editTopic").focus();
+    }
+
+    function renderQuestionEditors(questions) {
+      document.getElementById("questionEditors").innerHTML = questions.map((question, index) => {
+        const correctIndex = Math.max(0, question.options.findIndex((option) => option === question.correct));
+        return `
+          <section class="question-editor">
+            <h3>Question ${index + 1}</h3>
+            <div class="form-group">
+              <label>Question text</label>
+              <textarea class="edit-question" required>${escapeHtml(question.question)}</textarea>
+            </div>
+            <div class="option-grid">
+              ${question.options.map((option, optionIndex) => `
+                <div class="form-group">
+                  <label>Option ${optionIndex + 1}</label>
+                  <input class="edit-option" type="text" value="${escapeHtml(option)}" required />
+                </div>
+              `).join("")}
+            </div>
+            <div class="form-group">
+              <label>Correct answer</label>
+              <select class="edit-correct">
+                ${question.options.map((option, optionIndex) => `
+                  <option value="${optionIndex}" ${optionIndex === correctIndex ? "selected" : ""}>${escapeHtml(option)}</option>
+                `).join("")}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Explanation (optional)</label>
+              <textarea class="edit-explanation">${escapeHtml(question.explanation || "")}</textarea>
+            </div>
+          </section>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    function closeEditor() {
+      editModal.hidden = true;
+      document.body.style.overflow = "";
+    }
+
+    quizList.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) return;
+
+      const quiz = quizzes.find((item) => item._id === button.dataset.id);
+      if (!quiz) return;
+
+      if (button.dataset.action === "edit") {
+        openEditor(quiz);
+        return;
+      }
+
+      if (button.dataset.action === "assign") {
+        openShareModal(quiz);
+        return;
+      }
+
+      const confirmed = window.confirm(
+        `Delete "${quiz.topic}"? Existing student attempts will remain in student progress but will no longer be linked to this quiz.`
+      );
+      if (!confirmed) return;
+
+      button.disabled = true;
+      try {
+        await apiCall(`/quiz/${encodeURIComponent(quiz._id)}`, "DELETE", null, "teacher");
+        quizzes = quizzes.filter((item) => item._id !== quiz._id);
+        saveQuizzesCache();
+        renderQuizzes();
+        showAlert("pageAlert", "Quiz deleted successfully.", "success");
+      } catch (requestError) {
+        button.disabled = false;
+        showAlert("pageAlert", requestError.message, "error");
+      }
+    });
+
+    document.getElementById("regenerateBtn").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      const topic = document.getElementById("editTopic").value.trim();
+      const difficulty = document.getElementById("editDifficulty").value;
+      const timeLimit = Number(document.getElementById("editTimeLimit").value);
+      const questionCount = document.querySelectorAll(".question-editor").length;
+
+      if (!topic) {
+        showAlert("editAlert", "Enter a topic before regenerating questions.", "error");
+        document.getElementById("editTopic").focus();
+        return;
+      }
+
+      if (!Number.isInteger(timeLimit) || timeLimit < 1 || timeLimit > 120) {
+        showAlert("editAlert", "Time limit must be between 1 and 120 minutes.", "error");
+        document.getElementById("editTimeLimit").focus();
+        return;
+      }
+
+      if (!["Easy", "Medium", "Hard"].includes(difficulty)) {
+        showValidationError("Select a valid difficulty level.", document.getElementById("editDifficulty"));
+        return;
+      }
+
+      if (!Number.isInteger(questionCount) || questionCount < 3 || questionCount > 20) {
+        showAlert("editAlert", "A quiz must contain between 3 and 20 questions.", "error");
+        return;
+      }
+
+      if (!window.confirm(
+        `Generate ${questionCount} new questions for "${topic}"? This replaces the existing questions and saves immediately. Past student results will remain unchanged.`
+      )) return;
+
+      const saveButton = document.getElementById("saveQuizBtn");
+      button.disabled = true;
+      saveButton.disabled = true;
+      button.innerHTML = '<span class="spinner"></span> Generating...';
+
+      try {
+        const data = await apiCall(
+          `/quiz/${encodeURIComponent(editForm.dataset.quizId)}/regenerate`,
+          "POST",
+          { topic, difficulty, timeLimit, questionCount },
+          "teacher"
+        );
+        document.getElementById("editTopic").value = data.quiz.topic;
+        document.getElementById("editDifficulty").value = data.quiz.difficulty;
+        document.getElementById("editTimeLimit").value = data.quiz.timeLimit;
+        renderQuestionEditors(data.quiz.questions);
+        updateCachedQuiz(data.quiz);
+        showAlert("editAlert", "New questions generated and saved. The quiz link is unchanged.", "success");
+      } catch (requestError) {
+        showAlert("editAlert", requestError.message, "error");
+      } finally {
+        button.disabled = false;
+        saveButton.disabled = false;
+        button.innerHTML = '<i data-lucide="sparkles"></i> Regenerate with AI';
+        lucide.createIcons();
+      }
+    });
+
+    editForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const saveButton = document.getElementById("saveQuizBtn");
+      const questions = Array.from(document.querySelectorAll(".question-editor")).map((editor) => {
+        const options = Array.from(editor.querySelectorAll(".edit-option"), (input) => input.value.trim());
+        const correctIndex = Number(editor.querySelector(".edit-correct").value);
+        return {
+          question: editor.querySelector(".edit-question").value.trim(),
+          options,
+          correct: options[correctIndex],
+          explanation: editor.querySelector(".edit-explanation").value.trim(),
+        };
+      });
+
+      const topic = document.getElementById("editTopic").value.trim();
+      const difficulty = document.getElementById("editDifficulty").value;
+      const timeLimit = Number(document.getElementById("editTimeLimit").value);
+
+      if (!topic) {
+        showValidationError("Enter a topic for this quiz.", document.getElementById("editTopic"));
+        return;
+      }
+
+      if (!["Easy", "Medium", "Hard"].includes(difficulty)) {
+        showValidationError("Select a valid difficulty level.", document.getElementById("editDifficulty"));
+        return;
+      }
+
+      if (!Number.isInteger(timeLimit) || timeLimit < 1 || timeLimit > 120) {
+        showValidationError("Choose a time limit between 1 and 120 minutes.", document.getElementById("editTimeLimit"));
+        return;
+      }
+
+      if (questions.length < 3 || questions.length > 20) {
+        showAlert("editAlert", "A quiz must contain between 3 and 20 questions.", "error");
+        return;
+      }
+
+      const invalidQuestionIndex = questions.findIndex((question) =>
+        !question.question ||
+        question.options.length !== 4 ||
+        question.options.some((option) => !option) ||
+        !question.options.includes(question.correct)
+      );
+      if (invalidQuestionIndex !== -1) {
+        showAlert("editAlert", `Complete the question and all four options for Question ${invalidQuestionIndex + 1}, and select a valid correct answer.`, "error");
+        const invalidEditor = document.querySelectorAll(".question-editor")[invalidQuestionIndex];
+        const questionInput = invalidEditor.querySelector(".edit-question");
+        const optionInput = Array.from(invalidEditor.querySelectorAll(".edit-option"))
+          .find((input) => !input.value.trim());
+        (questionInput.value.trim() ? optionInput || invalidEditor.querySelector(".edit-correct") : questionInput).focus();
+        return;
+      }
+
+      saveButton.disabled = true;
+      try {
+        const data = await apiCall(`/quiz/${encodeURIComponent(editForm.dataset.quizId)}`, "PUT", {
+          topic,
+          difficulty,
+          timeLimit,
+          questions,
+        }, "teacher");
+        closeEditor();
+        updateCachedQuiz(data.quiz);
+        showAlert("pageAlert", "Quiz updated successfully.", "success");
+      } catch (requestError) {
+        showAlert("editAlert", requestError.message, "error");
+      } finally {
+        saveButton.disabled = false;
+      }
+    });
+
+    document.getElementById("questionEditors").addEventListener("input", (event) => {
+      if (!event.target.matches(".edit-option")) return;
+      const editor = event.target.closest(".question-editor");
+      const optionInputs = Array.from(editor.querySelectorAll(".edit-option"));
+      const correctOptions = editor.querySelector(".edit-correct").options;
+      optionInputs.forEach((input, index) => {
+        correctOptions[index].textContent = input.value.trim() || `Option ${index + 1}`;
+      });
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", closeEditor);
+    document.getElementById("cancelEditBtn").addEventListener("click", closeEditor);
+    editModal.addEventListener("click", (event) => {
+      if (event.target === editModal) closeEditor();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !editModal.hidden) closeEditor();
+      if (event.key === "Escape" && !shareModal.hidden) closeShareModal();
+    });
+  </script>
+</body>
+</html>

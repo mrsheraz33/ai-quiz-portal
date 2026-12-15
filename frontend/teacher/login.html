@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Teacher Login — AI Quiz Portal</title>
+  <title>Teacher Login | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -28,7 +28,7 @@
 
         <div id="alertBox" class="alert"></div>
 
-        <form id="loginForm">
+        <form id="loginForm" novalidate>
 
           <div class="form-group">
             <label for="email">Email</label>
@@ -41,6 +41,7 @@
           </div>
 
           <button type="submit" id="submitBtn" class="btn btn-primary btn-full">
+            <i data-lucide="log-in"></i>
             Login
           </button>
 
@@ -69,7 +70,14 @@
       const password = document.getElementById("password").value;
 
       if (!email || !password) {
-        showAlert("alertBox", "Please fill all fields", "error");
+        showValidationError("Enter your email address and password.", !email
+          ? document.getElementById("email")
+          : document.getElementById("password"));
+        return;
+      }
+
+      if (!isValidEmail(email)) {
+        showValidationError("Enter a valid email address.", document.getElementById("email"));
         return;
       }
 
@@ -89,7 +97,7 @@
 
         setTimeout(() => {
           window.location.href = "dashboard.html";
-        }, 800);
+        }, 1200);
       } catch (error) {
         showAlert("alertBox", error.message, "error");
         submitBtn.disabled = false;

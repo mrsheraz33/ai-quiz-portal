@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Teacher Signup — AI Quiz Portal</title>
+  <title>Teacher Signup | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -28,7 +28,7 @@
 
         <div id="alertBox" class="alert"></div>
 
-        <form id="signupForm">
+        <form id="signupForm" novalidate>
 
           <div class="form-group">
             <label for="name">Full Name</label>
@@ -51,6 +51,7 @@
           </div>
 
           <button type="submit" id="submitBtn" class="btn btn-primary btn-full">
+            <i data-lucide="user-plus"></i>
             Create Account
           </button>
 
@@ -81,7 +82,24 @@
       const confirmPassword = document.getElementById("confirmPassword").value;
 
       if (!name || !email || !password || !confirmPassword) {
-        showAlert("alertBox", "Please fill all fields", "error");
+        const invalidInput = !name
+          ? document.getElementById("name")
+          : !email
+          ? document.getElementById("email")
+          : !password
+          ? document.getElementById("password")
+          : document.getElementById("confirmPassword");
+        showValidationError("Complete all fields before creating your account.", invalidInput);
+        return;
+      }
+
+      if (name.length < 2) {
+        showValidationError("Enter a name with at least 2 characters.", document.getElementById("name"));
+        return;
+      }
+
+      if (!isValidEmail(email)) {
+        showValidationError("Enter a valid email address.", document.getElementById("email"));
         return;
       }
 
@@ -112,7 +130,7 @@
 
         setTimeout(() => {
           window.location.href = "dashboard.html";
-        }, 1200);
+        }, 1500);
       } catch (error) {
         showAlert("alertBox", error.message, "error");
         submitBtn.disabled = false;

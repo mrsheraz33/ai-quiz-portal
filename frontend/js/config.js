@@ -25,6 +25,16 @@ function getUser(role) {
 }
 
 function logout(role) {
+  if (role === "teacher") {
+    try {
+      const user = getUser(role);
+      if (user && user.id) {
+        sessionStorage.removeItem(`teacher_quiz_history_${user.id}`);
+      }
+    } catch (error) {
+      console.error("Unable to clear teacher quiz history cache:", error.message);
+    }
+  }
   localStorage.removeItem(`${role}_token`);
   localStorage.removeItem(`${role}_user`);
   window.location.href = "login.html";
@@ -59,11 +69,70 @@ async function apiCall(endpoint, method = "GET", body = null, role = null) {
   return data;
 }
 
-// Show alert
-function showAlert(id, message, type = "error") {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.textContent = message;
-  el.className = `alert alert-${type} show`;
-  setTimeout(() => el.classList.remove("show"), 4000);
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function isValidStudentId(studentId) {
+  return /^\d{2}-[A-Za-z]+-\d+$/.test(studentId);
+}
+
+function showValidationError(message, input) {
+  showAlert("validation", message, "error");
+  if (input) input.focus();
+}
+
+function showAlert(id, message, type = "error", duration = 4500) {
+  const alertTypes = ["success", "warning", "info"];
+  const alertType = alertTypes.includes(type) ? type : "error";
+  let container = document.getElementById("toastContainer");
+
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toastContainer";
+    container.className = "toast-container";
+    container.setAttribute("aria-live", "polite");
+    container.setAttribute("aria-relevant", "additions");
+    document.body.appendChild(container);
+  }
+
+  const toast = document.createElement("div");
+  toast.className = `toast toast-${alertType}`;
+  toast.setAttribute("role", alertType === "error" ? "alert" : "status");
+  toast.setAttribute("aria-live", alertType === "error" ? "assertive" : "polite");
+
+  const icon = document.createElement("span");
+  icon.className = "toast-icon";
+  icon.setAttribute("aria-hidden", "true");
+  const iconName = {
+    success: "circle-check",
+    warning: "triangle-alert",
+    info: "info",
+    error: "circle-alert",
+  }[alertType];
+  icon.innerHTML = `<i data-lucide="${iconName}"></i>`;
+
+  const text = document.createElement("span");
+  text.className = "toast-message";
+  text.textContent = String(message);
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "toast-close";
+  closeButton.setAttribute("aria-label", "Dismiss message");
+  closeButton.textContent = "×";
+
+  let timeoutId;
+  const dismiss = () => {
+    window.clearTimeout(timeoutId);
+    toast.remove();
+    if (container.childElementCount === 0) container.remove();
+  };
+  closeButton.addEventListener("click", dismiss);
+  toast.append(icon, text, closeButton);
+  container.appendChild(toast);
+
+  if (typeof lucide !== "undefined") lucide.createIcons();
+  timeoutId = window.setTimeout(dismiss, duration);
+  return toast;
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Generate Quiz — AI Quiz Portal</title>
+  <title>Generate Quiz | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -316,6 +316,10 @@
           <i data-lucide="sparkles"></i>
           Generate Quiz
         </a>
+        <a href="history.html" class="sidebar-link">
+          <i data-lucide="history"></i>
+          Quiz History
+        </a>
         <a href="records.html" class="sidebar-link">
           <i data-lucide="bar-chart-3"></i>
           Records
@@ -348,7 +352,7 @@
 
       <!-- FORM -->
       <div class="form-card">
-        <form id="generateForm">
+        <form id="generateForm" novalidate>
 
           <div class="form-group">
             <label for="topic">Quiz Topic</label>
@@ -358,7 +362,7 @@
               placeholder="e.g. Pakistan Studies, Basic Math, World History"
               required
             />
-            <span class="form-hint">Enter any topic — AI will generate questions for that topic</span>
+            <span class="form-hint">Enter any topic: AI will generate questions for that topic</span>
           </div>
 
           <div class="form-row">
@@ -482,16 +486,33 @@
 
       const topic = document.getElementById("topic").value.trim();
       const difficulty = document.getElementById("difficulty").value;
-      const questionCount = parseInt(document.getElementById("questionCount").value);
-      const timeLimit = parseInt(document.getElementById("timeLimit").value);
+      const questionCount = Number(document.getElementById("questionCount").value);
+      const timeLimit = Number(document.getElementById("timeLimit").value);
 
       if (!topic || !difficulty || !questionCount || !timeLimit) {
-        showAlert("alertBox", "Please fill all fields", "error");
+        const invalidInput = !topic
+          ? document.getElementById("topic")
+          : !difficulty
+          ? document.getElementById("difficulty")
+          : !questionCount
+          ? document.getElementById("questionCount")
+          : document.getElementById("timeLimit");
+        showValidationError("Complete all quiz fields before generating.", invalidInput);
         return;
       }
 
-      if (questionCount < 3 || questionCount > 20) {
-        showAlert("alertBox", "Question count must be between 3 and 20", "error");
+      if (!["Easy", "Medium", "Hard"].includes(difficulty)) {
+        showValidationError("Select a valid difficulty level.", document.getElementById("difficulty"));
+        return;
+      }
+
+      if (!Number.isInteger(questionCount) || questionCount < 3 || questionCount > 20) {
+        showValidationError("Choose between 3 and 20 questions.", document.getElementById("questionCount"));
+        return;
+      }
+
+      if (!Number.isInteger(timeLimit) || timeLimit < 1 || timeLimit > 120) {
+        showValidationError("Choose a time limit between 1 and 120 minutes.", document.getElementById("timeLimit"));
         return;
       }
 
@@ -508,6 +529,13 @@
         );
 
         const quiz = data.quiz;
+        if (user && user.id) {
+          try {
+            sessionStorage.removeItem(`teacher_quiz_history_${user.id}`);
+          } catch (error) {
+            console.error("Unable to clear teacher quiz history cache:", error.message);
+          }
+        }
 
         // Show result
         document.getElementById("resTopic").textContent = quiz.topic;
@@ -534,17 +562,25 @@
     });
 
     // Copy link
-    document.getElementById("copyBtn").addEventListener("click", () => {
+    document.getElementById("copyBtn").addEventListener("click", async () => {
       const input = document.getElementById("quizLink");
       input.select();
-      navigator.clipboard.writeText(input.value);
       const btn = document.getElementById("copyBtn");
-      btn.innerHTML = '<i data-lucide="check"></i> Copied';
-      lucide.createIcons();
-      setTimeout(() => {
-        btn.innerHTML = '<i data-lucide="copy"></i> Copy';
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          throw new Error("Clipboard access is unavailable. Copy the selected link manually.");
+        }
+        await navigator.clipboard.writeText(input.value);
+        btn.innerHTML = '<i data-lucide="check"></i> Copied';
         lucide.createIcons();
-      }, 1500);
+        showAlert("alertBox", "Quiz link copied.", "success");
+        setTimeout(() => {
+          btn.innerHTML = '<i data-lucide="copy"></i> Copy';
+          lucide.createIcons();
+        }, 1500);
+      } catch (error) {
+        showAlert("alertBox", error.message, "error");
+      }
     });
   </script>
 

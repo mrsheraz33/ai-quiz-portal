@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Login — AI Quiz Portal</title>
+  <title>Student Login | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
@@ -29,7 +29,7 @@
 
         <div id="alertBox" class="alert"></div>
 
-        <form id="loginForm">
+        <form id="loginForm" novalidate>
 
           <div class="form-group">
             <label for="studentId">Student ID</label>
@@ -81,7 +81,9 @@
       const password = document.getElementById("password").value;
 
       if (!studentId || !password) {
-        showAlert("alertBox", "Please fill all fields", "error");
+        showValidationError("Enter your Student ID and password.", !studentId
+          ? document.getElementById("studentId")
+          : document.getElementById("password"));
         return;
       }
 
@@ -103,7 +105,7 @@
           window.location.href = quizCode
             ? `quiz.html?code=${encodeURIComponent(quizCode)}`
             : "dashboard.html";
-        }, 800);
+        }, 1200);
       } catch (error) {
         showAlert("alertBox", error.message, "error");
         submitBtn.disabled = false;

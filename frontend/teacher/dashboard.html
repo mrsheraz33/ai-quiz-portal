@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard — AI Quiz Portal</title>
+  <title>Dashboard | AI Quiz Portal</title>
   <link rel="stylesheet" href="../css/style.css" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
@@ -409,6 +409,10 @@
           <i data-lucide="sparkles"></i>
           Generate Quiz
         </a>
+        <a href="history.html" class="sidebar-link">
+          <i data-lucide="history"></i>
+          Quiz History
+        </a>
         <a href="records.html" class="sidebar-link">
           <i data-lucide="bar-chart-3"></i>
           Records
@@ -494,6 +498,19 @@
             <i data-lucide="arrow-right"></i>
           </div>
         </a>
+
+        <a href="history.html" class="quick-card">
+          <div class="quick-icon">
+            <i data-lucide="history"></i>
+          </div>
+          <div class="quick-content">
+            <h3>Manage Quiz History</h3>
+            <p>Review, edit, or delete quizzes you have created</p>
+          </div>
+          <div class="quick-arrow">
+            <i data-lucide="arrow-right"></i>
+          </div>
+        </a>
       </div>
 
     </main>
@@ -532,6 +549,7 @@ async function loadStats() {
     document.getElementById("avgScore").textContent = `${data.avgScore}%`;
   } catch (error) {
     console.error("Failed to load stats:", error.message);
+    showAlert("dashboardAlert", `Unable to load dashboard statistics: ${error.message}`, "error");
   }
 }
 

@@ -96,7 +96,7 @@ const getQuizByCode = async (req, res) => {
           });
         }
       } catch (e) {
-        // Invalid token — ignore it and treat the user as a guest
+        // Invalid token: ignore it and treat the user as a guest
       }
     }
 
@@ -266,6 +266,159 @@ const getAllRecords = async (req, res) => {
   }
 };
 
+// Teacher: Get quizzes created by the current teacher
+const getMyQuizzes = async (req, res) => {
+  try {
+    const quizzes = await Quiz.find({ teacherId: req.teacher.id })
+      .select("topic difficulty timeLimit questions quizCode createdAt updatedAt")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({ quizzes });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// Teacher: Update an existing quiz
+const updateQuiz = async (req, res) => {
+  try {
+    const { quizId } = req.params;
+    const { topic, difficulty, timeLimit, questions } = req.body || {};
+
+    if (
+      !mongoose.Types.ObjectId.isValid(quizId) ||
+      typeof topic !== "string" ||
+      !topic.trim() ||
+      !["Easy", "Medium", "Hard"].includes(difficulty) ||
+      !Number.isInteger(timeLimit) ||
+      timeLimit < 1 ||
+      timeLimit > 120 ||
+      !Array.isArray(questions) ||
+      questions.length < 3 ||
+      questions.length > 20
+    ) {
+      return res.status(400).json({ message: "Invalid quiz details" });
+    }
+
+    const normalizedQuestions = [];
+    for (const question of questions) {
+      if (
+        !question ||
+        typeof question.question !== "string" ||
+        !question.question.trim() ||
+        !Array.isArray(question.options) ||
+        question.options.length !== 4 ||
+        question.options.some(
+          (option) => typeof option !== "string" || !option.trim()
+        ) ||
+        typeof question.correct !== "string" ||
+        !question.options.some(
+          (option) => option.trim() === question.correct.trim()
+        ) ||
+        (question.explanation !== undefined &&
+          typeof question.explanation !== "string")
+      ) {
+        return res.status(400).json({ message: "Invalid quiz question details" });
+      }
+
+      normalizedQuestions.push({
+        question: question.question.trim(),
+        options: question.options.map((option) => option.trim()),
+        correct: question.correct.trim(),
+        explanation: (question.explanation || "").trim(),
+      });
+    }
+
+    const quiz = await Quiz.findOneAndUpdate(
+      { _id: quizId, teacherId: req.teacher.id },
+      {
+        topic: topic.trim(),
+        difficulty,
+        timeLimit,
+        questions: normalizedQuestions,
+      },
+      { new: true, runValidators: true }
+    );
+
+    if (!quiz) {
+      return res.status(404).json({ message: "Quiz not found" });
+    }
+
+    res.status(200).json({ message: "Quiz updated successfully", quiz });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// Teacher: Regenerate questions for one of their quizzes
+const regenerateQuizQuestions = async (req, res) => {
+  try {
+    const { quizId } = req.params;
+    const { topic, difficulty, timeLimit, questionCount } = req.body || {};
+
+    if (
+      !mongoose.Types.ObjectId.isValid(quizId) ||
+      typeof topic !== "string" ||
+      !topic.trim() ||
+      !["Easy", "Medium", "Hard"].includes(difficulty) ||
+      !Number.isInteger(timeLimit) ||
+      timeLimit < 1 ||
+      timeLimit > 120 ||
+      !Number.isInteger(questionCount) ||
+      questionCount < 3 ||
+      questionCount > 20
+    ) {
+      return res.status(400).json({ message: "Invalid quiz details" });
+    }
+
+    const quiz = await Quiz.findOne({
+      _id: quizId,
+      teacherId: req.teacher.id,
+    });
+
+    if (!quiz) {
+      return res.status(404).json({ message: "Quiz not found" });
+    }
+
+    const questions = await generateQuiz(topic.trim(), difficulty, questionCount);
+    quiz.topic = topic.trim();
+    quiz.difficulty = difficulty;
+    quiz.timeLimit = timeLimit;
+    quiz.questions = questions;
+    await quiz.save();
+
+    res.status(200).json({
+      message: "Quiz questions regenerated successfully",
+      quiz,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// Teacher: Delete one of their quizzes
+const deleteQuiz = async (req, res) => {
+  try {
+    const { quizId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(quizId)) {
+      return res.status(400).json({ message: "Invalid quiz ID" });
+    }
+
+    const quiz = await Quiz.findOneAndDelete({
+      _id: quizId,
+      teacherId: req.teacher.id,
+    });
+
+    if (!quiz) {
+      return res.status(404).json({ message: "Quiz not found" });
+    }
+
+    res.status(200).json({ message: "Quiz deleted successfully" });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
 // Teacher: Dashboard stats
 const getDashboardStats = async (req, res) => {
   try {
@@ -297,5 +450,9 @@ module.exports = {
   submitQuiz,
   getMyProgress,
   getAllRecords,
+  getMyQuizzes,
+  updateQuiz,
+  regenerateQuizQuestions,
+  deleteQuiz,
   getDashboardStats,
 };
